@@ -371,6 +371,7 @@ class OrganizerTest(SoupTest):
                 'config_oidc_scope': 'openid email',
                 'config_oidc_email_field': 'email',
                 'config_oidc_uid_field': 'sub',
+                'config_oidc_hosted_domain': 'example.org',
             },
             follow=True
         )
@@ -378,6 +379,7 @@ class OrganizerTest(SoupTest):
         with scopes_disabled():
             p = self.orga1.sso_providers.get()
             assert p.configuration['scope'] == 'openid email'
+            assert p.configuration['hosted_domain'] == 'example.org'
             assert p.configuration['provider_config'] == conf
 
     def test_sales_channel_add_edit_remove(self):

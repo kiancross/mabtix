@@ -312,6 +312,38 @@ def test_validate_authorization_userinfo_invalid(provider):
 
 
 @pytest.mark.django_db
+def test_authorize_url_hosted_domain(provider):
+    provider.configuration["hosted_domain"] = "example.org"
+    url = oidc_authorize_url(provider, "state_val", "https://redirect?foo=bar", "pkce_value")
+    assert "&hd=example.org&" in url
+
+
+@pytest.mark.django_db
+@responses.activate
+@pytest.mark.parametrize("hosted_domain,claims,allowed", [
+    ("example.org", {"hd": "example.org"}, True),
+    ("example.org", {"hd": "other.example.org"}, False),
+    ("example.org", {}, False),
+    ("", {"hd": "example.org"}, True),
+])
+def test_validate_authorization_hosted_domain(provider, hosted_domain, claims, allowed):
+    provider.configuration["hosted_domain"] = hosted_domain
+    responses.add(responses.POST, "https://example.com/token", json={"access_token": "test_access_token"})
+    responses.add(
+        responses.GET,
+        "https://example.com/userinfo",
+        json={"sub": "abcdf", "email": "test@example.org", **claims},
+    )
+
+    if allowed:
+        profile = oidc_validate_authorization(provider, "code_received", "https://redirect?foo=bar", "pkce_value")
+        assert profile["uid"] == "abcdf"
+    else:
+        with pytest.raises(ValidationError, match="Please log in with an account from example.org"):
+            oidc_validate_authorization(provider, "code_received", "https://redirect?foo=bar", "pkce_value")
+
+
+@pytest.mark.django_db
 @responses.activate
 def test_validate_authorization_valid(provider):
     responses.add(

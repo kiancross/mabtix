@@ -1224,6 +1224,12 @@ class SSOProviderForm(I18nModelForm):
         label=pgettext_lazy('sso_oidc', 'Phone field'),
         required=False,
     )
+    config_oidc_hosted_domain = forms.CharField(
+        label=pgettext_lazy('sso_oidc', 'Hosted domain'),
+        help_text=pgettext_lazy('sso_oidc', 'Only allow accounts from this Google Workspace domain. This only works '
+                                            'with Google. If this is empty, any account can log in.'),
+        required=False,
+    )
     config_oidc_query_parameters = forms.CharField(
         label=pgettext_lazy('sso_oidc', 'Query parameters'),
         help_text=pgettext_lazy('sso_oidc', 'Optional query parameters, that will be added to calls to '

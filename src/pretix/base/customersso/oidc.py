@@ -143,6 +143,9 @@ def oidc_authorize_url(provider, state, redirect_uri, pkce_code_verifier):
         'redirect_uri': redirect_uri,
     }
 
+    if provider.configuration.get('hosted_domain'):
+        params['hd'] = provider.configuration['hosted_domain']
+
     if "query_parameters" in provider.configuration and provider.configuration["query_parameters"]:
         params.update(parse_qsl(provider.configuration["query_parameters"]))
 
@@ -244,6 +247,11 @@ def oidc_validate_authorization(provider, code, redirect_uri, pkce_code_verifier
         # "The SSO provider only allows verified accounts to log in or the SSO provider sends the claim email_verified. "
         raise ValidationError(_('The email address on this account is not yet verified. Please first confirm the '
                                 'email address in your customer account.'))
+
+    # The user can remove hd from the login URL and choose any Google account, so check the domain here too.
+    hosted_domain = provider.configuration.get('hosted_domain')
+    if hosted_domain and userinfo.get('hd') != hosted_domain:
+        raise ValidationError(_('Please log in with an account from {domain}.').format(domain=hosted_domain))
 
     profile = {}
     for k, v in provider.configuration.items():
