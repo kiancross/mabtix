@@ -644,12 +644,13 @@ def test_no_change_email_or_pass_for_sso_customers(env, client, provider):
         'name_parts_0': 'Johnny',
         'email': 'john@example.com',
     })
-    assert r.status_code == 302
+    assert r.status_code == 404
+    assert b'account/change' not in client.get('/bigevents/account/').content
     with scopes_disabled():
         customer = Customer.objects.get(provider=provider)
     customer.refresh_from_db()
     assert customer.email == 'john@example.org'
-    assert customer.name == 'Johnny'
+    assert customer.name != 'Johnny'
     assert len(djmail.outbox) == 0
     r = client.get('/bigevents/account/password')
     assert r.status_code == 404

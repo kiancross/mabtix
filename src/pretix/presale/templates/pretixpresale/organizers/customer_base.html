@@ -16,13 +16,13 @@
                 {% endif %}
                 <dd>
                     <ul class="list-inline">
-                        <li>
-                            <a href="{% eventurl request.organizer "presale:organizer.customer.change" %}">
-                                {% icon "edit" %}
-                                {% trans "Change account information" %}
-                            </a>
-                        </li>
                         {% if not customer.provider %}
+                            <li>
+                                <a href="{% eventurl request.organizer "presale:organizer.customer.change" %}">
+                                    {% icon "edit" %}
+                                    {% trans "Change account information" %}
+                                </a>
+                            </li>
                             <li>
                                 <a href="{% eventurl request.organizer "presale:organizer.customer.password" %}">
                                     {% icon "key" %}
