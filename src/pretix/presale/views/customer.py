@@ -564,6 +564,8 @@ class ChangeInformationView(CustomerAccountBaseMixin, FormView):
         if not request.organizer.settings.customer_accounts:
             raise Http404('Feature not enabled')
         if self.request.customer:
+            if self.request.customer.provider_id:
+                raise Http404('Feature not enabled')
             self.initial_email = self.request.customer.email
         return super().dispatch(request, *args, **kwargs)
 
