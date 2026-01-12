@@ -76,6 +76,8 @@ than 100x100 then no padding will occur. If the original image is smaller than 1
 I.e. an image of 400x200 will be resized to 200x100.
 An image of 40x80 will stay 40x80 but padded with a white background to be 100x100.
 
+An RGBA image is padded with a transparent background instead of a white one.
+
 """
 
 
@@ -153,7 +155,8 @@ def resize_image(image, size):
         padding = math.ceil(max(min_width - new_size[0], min_height - new_size[1]) / 2)
         if image.mode not in ("RGB", "RGBA"):
             image = image.convert('RGB')
-        image = ImageOps.expand(image, border=padding, fill="white")
+        fill = (255, 255, 255, 0) if image.mode == 'RGBA' else 'white'
+        image = ImageOps.expand(image, border=padding, fill=fill)
 
         new_width = max(min_width, new_size[0])
         new_height = max(min_height, new_size[1])
