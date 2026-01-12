@@ -108,3 +108,13 @@ def test_exactsize():
     width, height = img.size
     assert width == 100
     assert height == 100
+
+
+def test_exactsize_padding_color():
+    img = Image.new('RGBA', (20, 60), (0, 0, 0, 255))
+    img = resize_image(img, "100_x100_")
+    assert img.getpixel((0, 0)) == (255, 255, 255, 0)
+
+    img = Image.new('L', (20, 60))
+    img = resize_image(img, "100_x100_")
+    assert img.getpixel((0, 0)) == (255, 255, 255)
