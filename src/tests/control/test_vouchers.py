@@ -44,8 +44,8 @@ from django_scopes import scopes_disabled
 from tests.base import SoupTestMixin, extract_form_fields
 
 from pretix.base.models import (
-    Event, Item, ItemVariation, Order, OrderPosition, Organizer, Quota,
-    SeatingPlan, Team, User, Voucher, WaitingListEntry,
+    CartPosition, Event, Item, ItemVariation, Order, OrderPosition, Organizer,
+    Quota, SeatingPlan, Team, User, Voucher, WaitingListEntry,
 )
 
 
@@ -735,6 +735,54 @@ class VoucherFormTest(SoupTestMixin, TransactionTestCase):
             'subevent': se1.pk
         }, expected_failure=True)
 
+    def test_change_voucher_removes_invalid_cart_positions(self):
+        with scopes_disabled():
+            voucher = self.event.vouchers.create()
+
+            ticket_position = CartPosition.objects.create(
+                event=self.event, cart_id='test-session', item=self.ticket,
+                price=23, expires=now() + datetime.timedelta(hours=1), voucher=voucher,
+            )
+
+            shirt_position = CartPosition.objects.create(
+                event=self.event, cart_id='test-session', item=self.shirt,
+                variation=self.shirt_red, price=14,
+                expires=now() + datetime.timedelta(hours=1), voucher=voucher,
+            )
+
+        self._change_voucher(voucher, {
+            'itemvar': '%d' % self.ticket.pk,
+        })
+
+        with scopes_disabled():
+            assert CartPosition.objects.filter(pk=ticket_position.pk).exists()
+            assert not CartPosition.objects.filter(pk=shirt_position.pk).exists()
+
+    def test_change_voucher_removes_invalid_cart_positions_with_addons(self):
+        with scopes_disabled():
+            addon_item = Item.objects.create(event=self.event, name='Addon', default_price=0)
+            voucher = self.event.vouchers.create()
+
+            shirt_position = CartPosition.objects.create(
+                event=self.event, cart_id='test-session', item=self.shirt,
+                variation=self.shirt_red, price=14,
+                expires=now() + datetime.timedelta(hours=1), voucher=voucher,
+            )
+
+            addon_position = CartPosition.objects.create(
+                event=self.event, cart_id='test-session', item=addon_item,
+                price=0, expires=now() + datetime.timedelta(hours=1),
+                addon_to=shirt_position,
+            )
+
+        self._change_voucher(voucher, {
+            'itemvar': '%d' % self.ticket.pk,
+        })
+
+        with scopes_disabled():
+            assert not CartPosition.objects.filter(pk=shirt_position.pk).exists()
+            assert not CartPosition.objects.filter(pk=addon_position.pk).exists()
+
     def test_order_warning_deduplication(self):
         with scopes_disabled():
             shirt_voucher = Voucher.objects.create(
@@ -953,6 +1001,27 @@ class VoucherBulkEditFormTest(SoupTestMixin, TransactionTestCase):
                 assert not v.item
                 assert not v.variation
                 assert not v.quota
+
+    def test_change_itemvar_removes_invalid_cart_positions(self):
+        with scopes_disabled():
+            voucher = self.event.vouchers.create()
+            ticket_position = CartPosition.objects.create(
+                event=self.event, cart_id='test-session', item=self.ticket,
+                price=23, expires=now() + datetime.timedelta(hours=1), voucher=voucher,
+            )
+            shirt_position = CartPosition.objects.create(
+                event=self.event, cart_id='test-session', item=self.shirt,
+                variation=self.shirt_red, price=14,
+                expires=now() + datetime.timedelta(hours=1), voucher=voucher,
+            )
+
+        self._update_all({
+            '_bulk': ['bulkedititemvar'],
+            'bulkedit-itemvar': f'{self.shirt.pk}-{self.shirt_red.pk}',
+        })
+        with scopes_disabled():
+            assert not CartPosition.objects.filter(pk=ticket_position.pk).exists()
+            assert CartPosition.objects.filter(pk=shirt_position.pk).exists()
 
     def test_change_max_usages(self):
         with scopes_disabled():

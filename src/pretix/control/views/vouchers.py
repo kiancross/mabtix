@@ -295,6 +295,18 @@ class VoucherDelete(EventPermissionRequiredMixin, CompatDeleteView):
         })
 
 
+def remove_invalid_cart_positions(vouchers):
+    positions = CartPosition.objects.filter(voucher__in=vouchers).select_related('voucher', 'item', 'variation')
+    invalid_position_ids = [
+        position.pk
+        for position in positions
+        if not position.voucher.applies_to(position.item, position.variation)
+    ]
+
+    CartPosition.objects.filter(addon_to_id__in=invalid_position_ids).delete()
+    CartPosition.objects.filter(pk__in=invalid_position_ids).delete()
+
+
 class VoucherUpdate(EventPermissionRequiredMixin, UpdateView):
     model = Voucher
     template_name = 'pretixcontrol/vouchers/detail.html'
@@ -343,7 +355,9 @@ class VoucherUpdate(EventPermissionRequiredMixin, UpdateView):
                     k: form.cleaned_data.get(k) for k in form.changed_data
                 }
             )
-        return super().form_valid(form)
+        ret = super().form_valid(form)
+        remove_invalid_cart_positions([self.object])
+        return ret
 
     @transaction.atomic
     def post(self, request, *args, **kwargs):
@@ -759,6 +773,7 @@ class VoucherBulkUpdateView(VoucherQueryMixin, EventPermissionRequiredMixin, For
 
         # Main form
         form.save()
+        remove_invalid_cart_positions(self.get_queryset())
         data = {
             k: v
             for k, v in form.cleaned_data.items()
