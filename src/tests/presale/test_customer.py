@@ -487,6 +487,19 @@ def test_org_sso_login_new_customer_email_conflict(env, client, provider):
 
 
 @pytest.mark.django_db
+def test_org_sso_login_nonce_mismatch_reported_to_sentry(env, client, provider, settings, mocker):
+    settings.SENTRY_ENABLED = True
+    capture_exception = mocker.patch('sentry_sdk.capture_exception')
+
+    state = quote('wrongnonce%/redirect')
+    r = client.get(f'/bigevents/account/login/{provider.pk}/return?code=test_code&state={state}')
+    assert r.status_code == 302
+    assert "/account/login" in r['Location']
+    capture_exception.assert_called_once()
+    assert 'nonce mismatch' in str(capture_exception.call_args.args[0])
+
+
+@pytest.mark.django_db
 @pytest.mark.parametrize("url", [
     "account/change",
     "account/memberships/1/",
