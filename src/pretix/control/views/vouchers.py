@@ -77,7 +77,7 @@ from pretix.control.forms.vouchers import (
     VoucherBulkEditForm, VoucherBulkForm, VoucherForm,
 )
 from pretix.control.permissions import EventPermissionRequiredMixin
-from pretix.control.signals import voucher_form_class
+from pretix.control.signals import voucher_filter_qs, voucher_form_class
 from pretix.control.views import PaginationMixin
 from pretix.helpers.compat import CompatDeleteView
 from pretix.helpers.format import SafeFormatter, format_map
@@ -103,6 +103,9 @@ class VoucherQueryMixin:
                 id__in=self.request_data.getlist('voucher')
             )
         elif self.request.method == 'GET' or '__ALL' in self.request_data:
+            qs = voucher_filter_qs.send_chained(
+                self.request.event, chain_kwarg_name='qs', qs=qs, request=self.request
+            )
             if self.filter_form.is_valid():
                 qs = self.filter_form.filter_qs(qs)
         else:
@@ -189,6 +192,10 @@ class VoucherTags(EventPermissionRequiredMixin, TemplateView):
         qs = self.request.event.vouchers.order_by('tag').filter(
             tag__isnull=False,
             waitinglistentries__isnull=True
+        )
+
+        qs = voucher_filter_qs.send_chained(
+            self.request.event, chain_kwarg_name='qs', qs=qs, request=self.request
         )
 
         if self.filter_form.is_valid():
