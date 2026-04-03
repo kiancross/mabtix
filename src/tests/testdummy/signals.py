@@ -33,6 +33,7 @@ from pretix.base.signals import (
     register_notification_types, register_payment_providers,
     register_sales_channel_types, register_ticket_outputs,
 )
+from pretix.control.signals import voucher_filter_qs
 from pretix.presale.signals import html_head
 
 
@@ -172,3 +173,8 @@ def testdummy_register_notification_types(sender, **kwargs):
     return (
         OrgLevelTestNotificationType(sender)
     )
+
+
+@receiver(voucher_filter_qs, dispatch_uid="voucher_filter_qs_dummy")
+def filter_vouchers(sender, qs, **kwargs):
+    return qs.exclude(tag='hidden')
