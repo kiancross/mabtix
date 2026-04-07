@@ -1,3 +1,4 @@
+@import "_theme_inputs.scss";
 @import "../../pretixbase/scss/_theme_variables.scss";
 @import "../../pretixbase/scss/_bootstrap_vars.scss";
 @import "../../bootstrap/scss/_bootstrap.scss";
@@ -65,5 +66,6 @@ footer {
 	border-radius: $border-radius-base;
 }
 
+@import "_theme.scss";
 @import "../../pretixbase/scss/_rtl.scss";
 @import "../../bootstrap/scss/_rtl.scss";

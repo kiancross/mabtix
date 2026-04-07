@@ -98,6 +98,11 @@ git describe --tags --abbrev=0 --match 'v*' origin/master
 
 ### Prepare it
 
+> [!IMPORTANT]
+> Our control panel theme relies on pretix's class names and page structure. A
+> pretix update can break it without failing a test. Compare the pages before
+> and after the update, and fix any differences.
+
 1. Merge or close every open PR, and merge nothing more into `master` until the
    [switch](#switch-to-it).
 
