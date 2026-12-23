@@ -7,7 +7,7 @@ on:
       - 'doc/**'
       - 'src/pretix/locale/**'
   pull_request:
-    branches: [ master ]
+    branches: [ master, next ]
     paths-ignore:
       - 'doc/**'
       - 'src/pretix/locale/**'

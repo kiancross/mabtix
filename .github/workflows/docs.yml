@@ -8,7 +8,7 @@ on:
       - 'src/pretix/static/**'
       - 'src/tests/**'
   pull_request:
-    branches: [ master ]
+    branches: [ master, next ]
     paths-ignore:
       - 'src/pretix/locale/**'
       - 'src/pretix/static/**'
