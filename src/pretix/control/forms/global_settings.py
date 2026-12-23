@@ -194,17 +194,6 @@ class LicenseCheckForm(forms.Form):
         required=False,
         label=_("This installation of pretix has installed pretix Enterprise plugins with a valid license."),
     )
-    poweredby_name = forms.CharField(
-        required=False,
-        label=_('Footer: "powered by" name (optional)'),
-        help_text=_('If you want the "powered by" message in the page footer to include the name of your company or '
-                    'organization (if you made any changes to pretix), set the name here.')
-    )
-    poweredby_url = forms.URLField(
-        required=False,
-        label=_('Link for powered by name'),
-        help_text=_('If you used the previous option, you can set an URL to link to in the footer.'),
-    )
     source_notice = forms.CharField(
         required=False,
         label=_('Source code instructions'),

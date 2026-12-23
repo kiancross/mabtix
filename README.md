@@ -36,5 +36,6 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## Licence
 
-mabtix has the same licence as pretix: the GNU AGPL, version 3, with additional
-terms. Some parts have other licences. See [LICENSE](LICENSE) for the details.
+mabtix is licensed under the GNU AGPL, version 3, with the additional terms that
+pretix sets, and one of our own: web pages must credit mabtix. Some parts have
+other licences. See [LICENSE](LICENSE) for the details.

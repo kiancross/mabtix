@@ -34,6 +34,11 @@ from pretix.base.models import Order, OrderPosition
 
 from .test_cart import CartTestMixin
 
+POWERED_BY = (
+    '<a href="https://mabtix.com" target="_blank" rel="noopener">powered by mabtix</a> '
+    '<a href="https://pretix.eu" target="_blank" rel="noopener">based on pretix</a>'
+)
+
 
 class WidgetCartTest(CartTestMixin, TestCase):
     @scopes_disabled()
@@ -153,7 +158,7 @@ class WidgetCartTest(CartTestMixin, TestCase):
         data = json.loads(response.content.decode())
         assert data == {
             "error": "Tickets for this event cannot be purchased on this sales channel.",
-            'poweredby': '<a href="https://pretix.eu" target="_blank" rel="noopener">ticketing powered by pretix</a>',
+            'poweredby': POWERED_BY,
         }
         self.assertEqual(response.status_code, 200)
         response = self.client.post('/%s/%s/w/aaaaaaaaaaaaaaab/cart/add' % (self.orga.slug, self.event.slug), {
@@ -182,7 +187,7 @@ class WidgetCartTest(CartTestMixin, TestCase):
             "error": None,
             "has_seating_plan": False,
             "has_seating_plan_waitinglist": False,
-            'poweredby': '<a href="https://pretix.eu" target="_blank" rel="noopener">ticketing powered by pretix</a>',
+            'poweredby': POWERED_BY,
             "items_by_category": [
                 {
                     "items": [
@@ -389,7 +394,7 @@ class WidgetCartTest(CartTestMixin, TestCase):
             "vouchers_exist": True,
             "waiting_list_enabled": False,
             "error": None,
-            'poweredby': '<a href="https://pretix.eu" target="_blank" rel="noopener">ticketing powered by pretix</a>',
+            'poweredby': POWERED_BY,
             "items_by_category": [
                 {
                     "items": [
@@ -450,7 +455,7 @@ class WidgetCartTest(CartTestMixin, TestCase):
             "has_seating_plan_waitinglist": False,
             "waiting_list_enabled": False,
             "error": None,
-            'poweredby': '<a href="https://pretix.eu" target="_blank" rel="noopener">ticketing powered by pretix</a>',
+            'poweredby': POWERED_BY,
             "items_by_category": [
                 {
                     "items": [
@@ -528,7 +533,7 @@ class WidgetCartTest(CartTestMixin, TestCase):
             "location": "",
             "currency": "EUR",
             "currency_places": 2,
-            'poweredby': '<a href="https://pretix.eu" target="_blank" rel="noopener">ticketing powered by pretix</a>',
+            'poweredby': POWERED_BY,
             "show_variations_expanded": False,
             "display_net_prices": False,
             "use_native_spinners": False,
@@ -628,7 +633,7 @@ class WidgetCartTest(CartTestMixin, TestCase):
                 'meta_filter_fields': [],
                 'name': '30C3',
                 'frontpage_text': '',
-                'poweredby': '<a href="https://pretix.eu" target="_blank" rel="noopener">ticketing powered by pretix</a>',
+                'poweredby': POWERED_BY,
                 'has_more_events': False,
                 'events': [
                     {'name': 'Present', 'date_range': 'Tue, Jan. 1, 2019 11:00', 'availability': {'color': 'none', 'text': 'More info', 'reason': 'unknown'},
@@ -658,7 +663,7 @@ class WidgetCartTest(CartTestMixin, TestCase):
                 'date': '2019-01-01',
                 'name': '30C3',
                 'frontpage_text': '',
-                'poweredby': '<a href="https://pretix.eu" target="_blank" rel="noopener">ticketing powered by pretix</a>',
+                'poweredby': POWERED_BY,
                 'weeks': [
                     [
                         None,
@@ -734,7 +739,7 @@ class WidgetCartTest(CartTestMixin, TestCase):
                 'name': '30C3',
                 'frontpage_text': '',
                 'week': [2019, 1],
-                'poweredby': '<a href="https://pretix.eu" target="_blank" rel="noopener">ticketing powered by pretix</a>',
+                'poweredby': POWERED_BY,
                 'days': [
                     {'day_formatted': 'Mon, Dec 31', 'date': '2018-12-31', 'events': [], 'today': False},
                     {'day_formatted': 'Tue, Jan 1', 'date': '2019-01-01', 'events': [
@@ -774,7 +779,7 @@ class WidgetCartTest(CartTestMixin, TestCase):
             response = self.client.get('/%s/widget/product_list' % (self.orga.slug,))
             data = json.loads(response.content.decode())
             assert data == {
-                'poweredby': '<a href="https://pretix.eu" target="_blank" rel="noopener">ticketing powered by pretix</a>',
+                'poweredby': POWERED_BY,
                 'events': [
                     {'availability': {'color': 'none', 'text': 'Event series'},
                      'date_range': 'Jan. 1 – 4, 2019',
@@ -881,7 +886,7 @@ class WidgetCartTest(CartTestMixin, TestCase):
                 'date': '2019-01-01',
                 'list_type': 'calendar',
                 'meta_filter_fields': [],
-                'poweredby': '<a href="https://pretix.eu" target="_blank" rel="noopener">ticketing powered by pretix</a>',
+                'poweredby': POWERED_BY,
                 'weeks': [
                     [None,
                      {'date': '2019-01-01',

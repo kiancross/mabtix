@@ -47,6 +47,19 @@ Older versions of pretix have been released under the Apache License 2.0. This v
 licensed by their respective copyright owners under the terms of Apache License 2.0 (full text given below). A full
 history of the code and all contributions can be obtained at https://github.com/pretix/pretix
 
+Additional term for mabtix
+==========================
+
+mabtix is a modified version of pretix. Everything above applies to mabtix as
+well. The following term also applies to the material that mabtix adds to
+pretix:
+
+Pursuant to AGPLv3, Section 7 (b), you are not allowed to remove the attribution
+notice indicating the generated website is built using mabtix at the bottom of
+all generated web pages. You are allowed to rephrase it to indicate a combined
+work in a form similar to "powered by <Company> based on mabtix and pretix". The
+word mabtix must be a link to https://mabtix.com.
+
 Full text of the GNU Affero General Public License version 3
 ============================================================
 
