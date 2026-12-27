@@ -393,6 +393,19 @@ def test_org_sso_login_new_customer_popup_org_alt_domain(env, client, provider):
 
 
 @pytest.mark.django_db
+def test_org_sso_login_popup_with_port_in_site_url(env, client, provider, settings):
+    settings.SITE_URL = "http://example.com:8000"
+    _sso_login(client, provider, popup_origin="http://example.com:8000")
+
+
+@pytest.mark.django_db
+def test_org_sso_login_popup_with_port_on_custom_domain(env, client, provider, settings):
+    settings.SITE_URL = "http://example.com:8000"
+    KnownDomain.objects.create(organizer=env[0], event=env[1], domainname="popuporigin")
+    _sso_login(client, provider, popup_origin="http://popuporigin:8000")
+
+
+@pytest.mark.django_db
 def test_org_sso_login_new_customer_popup_invalid_origin(env, client, provider):
     KnownDomain.objects.create(organizer=env[0], event=env[1], domainname="popuporigin")
     with pytest.raises(AssertionError):
