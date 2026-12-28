@@ -181,6 +181,17 @@ def test_send_mail_with_event_signature(env):
 
 
 @pytest.mark.django_db
+def test_send_mail_credits_mabtix(env):
+    event, user, organizer = env
+    djmail.outbox = []
+    mail('dummy@dummy.dummy', 'Test subject', 'mailtest.txt', {}, event)
+
+    html = djmail.outbox[0].alternatives[0][0].get_payload(0).get_payload(decode=True).decode()
+    assert '<a href="https://mabtix.com"' in html
+    assert '<a href="https://pretix.eu"' in html
+
+
+@pytest.mark.django_db
 def test_send_mail_with_default_sender(env):
     djmail.outbox = []
     event, user, organizer = env
