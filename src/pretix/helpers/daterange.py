@@ -64,7 +64,7 @@ def daterange(df, dt, as_html=False):
             return format_html(base_format, _date(df, "j."), mark_safe(until.strip()), _date(dt, "j. F Y"))
         elif df.year == dt.year:
             return format_html(base_format, _date(df, "j. F"), until, _date(dt, "j. F Y"))
-    elif lng == "en-nz":
+    elif lng in ("en-gb", "en-nz"):
         if df.year == dt.year and df.month == dt.month and df.day == dt.day:
             # Mon, 15 January 2024
             return format_html(base_format, _date(df, "D, j F Y"))

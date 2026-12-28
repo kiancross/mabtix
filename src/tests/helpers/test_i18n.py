@@ -19,7 +19,10 @@
 # You should have received a copy of the GNU Affero General Public License along with this program.  If not, see
 # <https://www.gnu.org/licenses/>.
 #
+from datetime import datetime
+
 import pytest
+from django.utils.formats import date_format
 from django.utils.translation import get_language
 
 from pretix.base.i18n import (
@@ -35,6 +38,15 @@ def test_js_formats():
         assert get_javascript_format('DATE_INPUT_FORMATS') == 'YYYY-MM-DD'
     with language('en-US'):
         assert get_javascript_format('DATE_INPUT_FORMATS') == 'MM/DD/YYYY'
+
+
+def test_date_formats_british_english():
+    value = datetime(2027, 1, 11, 19, 0)
+
+    with language('en', 'GB'):
+        assert date_format(value, 'SHORT_DATE_FORMAT') == '11 Jan 2027'
+        assert date_format(value, 'SHORT_DATETIME_FORMAT') == '11 Jan 2027, 19:00'
+        assert date_format(value, 'DATE_FORMAT') == '11 January 2027'
 
 
 def test_get_locale():

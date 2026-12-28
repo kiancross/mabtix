@@ -54,6 +54,13 @@ def test_same_day_english():
         assert daterange(df, df, as_html=True) == '<time datetime="2003-02-01">Sat, Feb. 1, 2003</time>'
 
 
+def test_date_ranges_british_english():
+    with translation.override('en-gb'):
+        assert daterange(date(2027, 6, 21), date(2027, 6, 21)) == 'Mon, 21 June 2027'
+        assert daterange(date(2027, 6, 21), date(2027, 6, 22)) == '21 – 22 June 2027'
+        assert daterange(date(2027, 6, 30), date(2027, 7, 1)) == '30 June – 1 July 2027'
+
+
 def test_same_day_spanish():
     with translation.override('es'):
         df = date(2003, 2, 1)
