@@ -47,9 +47,12 @@
                                         data-title="{{ item.name|force_escape|force_escape }}"
                                         {# Yes, double-escape to prevent XSS in lightbox #}
                                         data-lightbox="{{ item.id }}">
-                                    <img src="{{ item.picture|thumb:'180x180^' }}"
-                                            width="60" height="60"
-                                            alt="{{ item.name }}"/>
+                                    <picture>
+                                        <source type="image/avif" srcset="{{ item.picture|thumb:'180x180^.avif' }}">
+                                        <img src="{{ item.picture|thumb:'180x180^' }}"
+                                                width="60" height="60"
+                                                alt="{{ item.name }}"/>
+                                    </picture>
                                 </a>
                             {% endif %}
                             <div class="product-description {% if item.picture %}with-picture{% endif %}">
@@ -239,9 +242,12 @@
                                     data-title="{{ item.name|force_escape|force_escape }}"
                                     {# Yes, double-escape to prevent XSS in lightbox #}
                                     data-lightbox="{{ item.id }}">
-                                <img src="{{ item.picture|thumb:'180x180^' }}"
-                                        width="60" height="60"
-                                        alt="{{ item.name }}"/>
+                                <picture>
+                                    <source type="image/avif" srcset="{{ item.picture|thumb:'180x180^.avif' }}">
+                                    <img src="{{ item.picture|thumb:'180x180^' }}"
+                                            width="60" height="60"
+                                            alt="{{ item.name }}"/>
+                                </picture>
                             </a>
                         {% endif %}
                         <div class="product-description {% if item.picture %}with-picture{% endif %}">

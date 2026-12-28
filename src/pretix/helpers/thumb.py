@@ -78,6 +78,11 @@ An image of 40x80 will stay 40x80 but padded with a white background to be 100x1
 
 An RGBA image is padded with a transparent background instead of a white one.
 
+
+## AVIF with .avif
+
+image|thumb:"100x100.avif" resizes the image as above and saves it as AVIF. An animated image keeps its original format.
+
 """
 
 
@@ -185,19 +190,31 @@ def create_thumbnail(source, size, formats=None):
     except:
         raise ThumbnailError('Could not load image')
 
+    dimensions = size.removesuffix('.avif')
     frames = []
     durations = []
     for f in ImageSequence.Iterator(image):
-        if f.mode in ("P", "PA") and source_ext == '.png':
+        if (f.mode in ("P", "PA") or 'transparency' in f.info) and source_ext == '.png':
             f = f.convert('RGBA')
         if f.mode not in ("1", "L", "RGB", "RGBA"):
             f = f.convert('RGB')
         durations.append(f.info.get("duration", 1000))
-        frames.append(resize_image(f, size))
+        frames.append(resize_image(f, dimensions))
     image_out = frames[0]
     save_kwargs = {}
 
-    if source_ext == '.jpg' or source_ext == '.jpeg':
+    is_animated = len(frames) > 1 and source_ext in ('.gif', '.png')
+
+    if size.endswith('.avif') and not is_animated:
+        target_ext = 'avif'
+        quality = 75
+        save_kwargs = {
+            # Pillow keeps the colour profile when converting a CMYK picture to RGB.
+            # Chrome does not show RGB pictures with CMYK profiles, so omit the profile.
+            # See https://github.com/python-pillow/Pillow/pull/10683
+            'icc_profile': None,
+        }
+    elif source_ext == '.jpg' or source_ext == '.jpeg':
         # Yields better file sizes for photos
         target_ext = 'jpeg'
         quality = 95
@@ -217,7 +234,7 @@ def create_thumbnail(source, size, formats=None):
         quality = None
 
     checksum = hashlib.md5(image.tobytes()).hexdigest()
-    name = checksum + '.' + size.replace('^', 'c') + '.' + target_ext
+    name = checksum + '.' + dimensions.replace('^', 'c') + '.' + target_ext
     buffer = BytesIO()
     image_out.save(fp=buffer, format=target_ext.upper(), quality=quality, **save_kwargs)
     imgfile = ContentFile(buffer.getvalue())
