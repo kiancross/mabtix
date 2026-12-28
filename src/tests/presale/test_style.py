@@ -56,3 +56,14 @@ class StyleTest(TestCase):
         c = self.client.get("/ccc/30c3/theme.css").content.decode()
         assert '#34c34c' in c
         assert '#33c33c' not in c
+
+    def test_missing_font_is_ignored(self):
+        self.orga.settings.primary_font = "Missing Font"
+
+        for url in ("/ccc/theme.css", "/ccc/30c3/theme.css"):
+            response = self.client.get(url)
+            assert response.status_code == 200
+
+            css = response.content.decode()
+            assert "Missing Font" not in css
+            assert "Open Sans" in css
