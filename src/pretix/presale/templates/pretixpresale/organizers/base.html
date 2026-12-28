@@ -54,12 +54,18 @@
             {% endif %}
             {% if organizer_logo and organizer.settings.organizer_logo_image_large %}
                 <a href="{% eventurl organizer "presale:organizer.index" %}" title="{{ organizer.name }}">
-                    <img src="{{ organizer_logo|thumb:'2340x5000' }}" alt="{{ organizer.name }}" class="organizer-logo" />
+                    <picture>
+                        <source type="image/avif" srcset="{{ organizer_logo|thumb:'2340x5000.avif' }}">
+                        <img src="{{ organizer_logo|thumb:'2340x5000' }}" alt="{{ organizer.name }}" class="organizer-logo" />
+                    </picture>
                 </a>
             {% elif organizer_logo %}
                 <a href="{% eventurl organizer "presale:organizer.index" %}" title="{{ organizer.name }}">
-                    <img src="{{ organizer_logo|thumb:'5000x360' }}" alt="{{ organizer.name }}"
-                            class="organizer-logo" />
+                    <picture>
+                        <source type="image/avif" srcset="{{ organizer_logo|thumb:'5000x360.avif' }}">
+                        <img src="{{ organizer_logo|thumb:'5000x360' }}" alt="{{ organizer.name }}"
+                                class="organizer-logo" />
+                    </picture>
                 </a>
             {% else %}
                 <h1><a href="{% eventurl organizer "presale:organizer.index" %}" class="no-underline">{{ organizer.name }}</a></h1>

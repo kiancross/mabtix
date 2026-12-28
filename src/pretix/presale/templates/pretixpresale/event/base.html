@@ -86,12 +86,18 @@
             {% if event_logo and event_logo_image_large %}
                 <a href="{% eventurl event "presale:event.index" cart_namespace=cart_namespace|default_if_none:"" %}"
                    title="{% trans 'Homepage' %}">
-                    <img src="{{ event_logo|thumb:'2340x5000' }}" alt="{{ event.name }}" class="event-logo" />
+                    <picture>
+                        <source type="image/avif" srcset="{{ event_logo|thumb:'2340x5000.avif' }}">
+                        <img src="{{ event_logo|thumb:'2340x5000' }}" alt="{{ event.name }}" class="event-logo" />
+                    </picture>
                 </a>
             {% elif event_logo %}
                 <a href="{% eventurl event "presale:event.index" cart_namespace=cart_namespace|default_if_none:"" %}"
                    title="{% trans 'Homepage' %}">
-                    <img src="{{ event_logo|thumb:'5000x360' }}" alt="{{ event.name }}" class="event-logo" />
+                    <picture>
+                        <source type="image/avif" srcset="{{ event_logo|thumb:'5000x360.avif' }}">
+                        <img src="{{ event_logo|thumb:'5000x360' }}" alt="{{ event.name }}" class="event-logo" />
+                    </picture>
                 </a>
             {% else %}
                 <h1>

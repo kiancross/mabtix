@@ -19,9 +19,14 @@
 # You should have received a copy of the GNU Affero General Public License along with this program.  If not, see
 # <https://www.gnu.org/licenses/>.
 #
+from io import BytesIO
+
+import pytest
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
 from PIL import Image
 
-from pretix.helpers.thumb import get_sizes, resize_image
+from pretix.helpers.thumb import get_sizes, get_thumbnail, resize_image
 
 
 def test_no_resize():
@@ -123,3 +128,48 @@ def test_exactsize_padding_color():
 def test_crop_does_not_stretch_small_pictures():
     assert get_sizes("120x120^", (300, 80)) == ((300, 80), (90, 0, 210, 80))
     assert get_sizes("120x120^", (80, 300)) == ((80, 300), (0, 90, 80, 210))
+
+
+def save_picture(name, image, **kwargs):
+    buffer = BytesIO()
+    image.save(buffer, **kwargs)
+    return default_storage.save(name, ContentFile(buffer.getvalue()))
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('mode', ['1', 'L', 'P', 'RGB', 'RGBA'])
+def test_avif(mode):
+    source = save_picture('pub/picture.png', Image.new(mode, (40, 20)), format='PNG')
+
+    with Image.open(get_thumbnail(source, '10x10^.avif').thumb) as thumb:
+        assert thumb.format == 'AVIF'
+        assert thumb.size == (10, 10)
+
+    with Image.open(get_thumbnail(source, '10x10^').thumb) as thumb:
+        assert thumb.format == 'PNG'
+
+
+@pytest.mark.django_db
+def test_avif_omits_colour_profile():
+    source = save_picture('pub/cmyk.jpg', Image.new('CMYK', (40, 20)), format='JPEG', icc_profile=b'CMYK profile')
+
+    with Image.open(get_thumbnail(source, '10x10.avif').thumb) as thumb:
+        assert 'icc_profile' not in thumb.info
+
+
+@pytest.mark.django_db
+def test_avif_keeps_transparent_colour():
+    source = save_picture('pub/logo.png', Image.new('RGB', (40, 20), 'red'), format='PNG', transparency=(255, 0, 0))
+
+    with Image.open(get_thumbnail(source, '10x10.avif').thumb) as thumb:
+        assert thumb.getpixel((0, 0))[3] == 0
+
+
+@pytest.mark.django_db
+def test_animated_picture_keeps_its_format():
+    frames = [Image.new('RGB', (40, 20), colour) for colour in ('red', 'blue')]
+    source = save_picture('pub/animated.gif', frames[0], format='GIF', save_all=True, append_images=frames[1:])
+
+    with Image.open(get_thumbnail(source, '10x10.avif').thumb) as thumb:
+        assert thumb.format == 'GIF'
+        assert thumb.n_frames == 2

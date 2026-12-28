@@ -182,6 +182,8 @@ class ItemDisplayTest(EventTestMixin, SoupTest):
         doc = self.get_doc('/%s/%s/' % (self.orga.slug, self.event.slug))
         self.assertIn('180x180c', doc.select_one('.productpicture img')['src'])
         self.assertIn('2340x5000', doc.select_one('.event-logo')['src'])
+        self.assertTrue(doc.select_one('.productpicture source')['srcset'].endswith('.avif'))
+        self.assertTrue(doc.select_one('.page-header source')['srcset'].endswith('.avif'))
 
     def test_not_active(self):
         with scopes_disabled():
