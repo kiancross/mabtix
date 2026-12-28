@@ -21,7 +21,7 @@
 #
 from PIL import Image
 
-from pretix.helpers.thumb import resize_image
+from pretix.helpers.thumb import get_sizes, resize_image
 
 
 def test_no_resize():
@@ -118,3 +118,8 @@ def test_exactsize_padding_color():
     img = Image.new('L', (20, 60))
     img = resize_image(img, "100_x100_")
     assert img.getpixel((0, 0)) == (255, 255, 255)
+
+
+def test_crop_does_not_stretch_small_pictures():
+    assert get_sizes("120x120^", (300, 80)) == ((300, 80), (90, 0, 210, 80))
+    assert get_sizes("120x120^", (80, 300)) == ((80, 300), (0, 90, 80, 210))

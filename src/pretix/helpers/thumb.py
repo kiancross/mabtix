@@ -116,18 +116,19 @@ def get_sizes(size, imgsize):
 
     if crop:
         # currently crop and min-size cannot be combined
-        wfactor = min(1, size[0] / imgsize[0])
-        hfactor = min(1, size[1] / imgsize[1])
-        if wfactor == hfactor:
-            return (int(imgsize[0] * wfactor), int(imgsize[1] * hfactor)), \
-                   (0, int((imgsize[1] * wfactor - imgsize[1] * hfactor) / 2),
-                    imgsize[0] * hfactor, int((imgsize[1] * wfactor + imgsize[1] * wfactor) / 2))
-        elif wfactor > hfactor:
-            return (int(size[0]), int(imgsize[1] * wfactor)), \
-                   (0, int((imgsize[1] * wfactor - size[1]) / 2), size[0], int((imgsize[1] * wfactor + size[1]) / 2))
-        else:
-            return (int(imgsize[0] * hfactor), int(size[1])), \
-                   (int((imgsize[0] * hfactor - size[0]) / 2), 0, int((imgsize[0] * hfactor + size[0]) / 2), size[1])
+        target_width, target_height = size
+        original_width, original_height = imgsize
+
+        scale = min(1, max(target_width / original_width, target_height / original_height))
+        resized_width = round(original_width * scale)
+        resized_height = round(original_height * scale)
+
+        crop_width = min(target_width, resized_width)
+        crop_height = min(target_height, resized_height)
+        left = (resized_width - crop_width) // 2
+        top = (resized_height - crop_height) // 2
+
+        return (resized_width, resized_height), (left, top, left + crop_width, top + crop_height)
     else:
         wfactor = min(1, size[0] / imgsize[0])
         hfactor = min(1, size[1] / imgsize[1])
