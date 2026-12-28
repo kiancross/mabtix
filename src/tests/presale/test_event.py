@@ -34,6 +34,7 @@
 # License for the specific language governing permissions and limitations under the License.
 
 import datetime
+import io
 import re
 from decimal import Decimal
 from importlib import import_module
@@ -44,10 +45,13 @@ from bs4 import BeautifulSoup
 from django.conf import settings
 from django.core import mail
 from django.core.exceptions import ValidationError
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
 from django.test import TestCase
 from django.utils.timezone import now
 from django_scopes import scopes_disabled
 from freezegun import freeze_time
+from PIL import Image
 from tests.base import SoupTest
 from tests.testdummy.signals import FoobarSalesChannel
 
@@ -161,6 +165,23 @@ class ItemDisplayTest(EventTestMixin, SoupTest):
         self.assertNotIn('href="http://example.net', html)
         self.assertIn('href="/redirect/?url=http%3A//example.org%3A', html)
         self.assertIn('href="/redirect/?url=http%3A//example.net%3A', html)
+
+    def test_sharper_pictures(self):
+        picture = io.BytesIO()
+        Image.new('RGB', (10, 10)).save(picture, format='PNG')
+        picture = ContentFile(picture.getvalue())
+
+        with scopes_disabled():
+            item = Item.objects.create(event=self.event, name='Early-bird ticket', default_price=0)
+            item.picture.save('picture.png', picture)
+            self.event.quotas.create(name='Quota', size=2).items.add(item)
+
+        self.event.settings.logo_image = 'file://' + default_storage.save('pub/logo.png', picture)
+        self.event.settings.logo_image_large = True
+
+        doc = self.get_doc('/%s/%s/' % (self.orga.slug, self.event.slug))
+        self.assertIn('180x180c', doc.select_one('.productpicture img')['src'])
+        self.assertIn('2340x5000', doc.select_one('.event-logo')['src'])
 
     def test_not_active(self):
         with scopes_disabled():

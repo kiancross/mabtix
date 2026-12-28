@@ -657,7 +657,8 @@ class OrganizerSettingsForm(SettingsForm):
                     'in the page header. If you use a white background, we show your logo with a size of up '
                     'to 1140x120 pixels. Otherwise the maximum size is 1120x120 pixels. You '
                     'can increase the size with the setting below. We recommend not using small details on the picture '
-                    'as it will be resized on smaller screens.')
+                    'as it will be resized on smaller screens. We recommend uploading a picture at least 360 '
+                    'pixels high.')
     )
 
     def __init__(self, *args, **kwargs):
