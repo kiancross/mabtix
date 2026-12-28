@@ -699,11 +699,11 @@ class SSOLoginView(RedirectBackMixin, View):
             if popup_origin_parsed.hostname == site_url_parsed.hostname:
                 popup_origin = site_url_parsed.scheme + '://' + site_url_parsed.hostname
                 if site_url_parsed.port:
-                    popup_origin += ':' + site_url_parsed.port
+                    popup_origin += f':{site_url_parsed.port}'
             elif kd := KnownDomain.objects.filter(domainname=popup_origin_parsed.hostname, organizer=self.request.organizer).first():
                 popup_origin = site_url_parsed.scheme + '://' + kd.domainname
                 if site_url_parsed.port:
-                    popup_origin += ':' + site_url_parsed.port
+                    popup_origin += f':{site_url_parsed.port}'
             else:
                 # Untrusted, Do not accept faked origins!
                 popup_origin = None
