@@ -3247,7 +3247,8 @@ Your {organizer} team"""))  # noqa: W291
                         'in the page header. If you use a white background, we show your logo with a size of up '
                         'to 1140x120 pixels. Otherwise the maximum size is 1120x120 pixels. You '
                         'can increase the size with the setting below. We recommend not using small details on the picture '
-                        'as it will be resized on smaller screens.')
+                        'as it will be resized on smaller screens. We recommend uploading a picture at least 360 '
+                        'pixels high.')
         ),
         'serializer_class': UploadedFileField,
         'serializer_kwargs': dict(
@@ -3265,7 +3266,7 @@ Your {organizer} team"""))  # noqa: W291
         'serializer_class': serializers.BooleanField,
         'form_kwargs': dict(
             label=_('Use header image in its full size'),
-            help_text=_('We recommend to upload a picture at least 1170 pixels wide.'),
+            help_text=_('We recommend uploading a picture at least 2340 pixels wide.'),
         )
     },
     'logo_show_title': {
@@ -3291,7 +3292,8 @@ Your {organizer} team"""))  # noqa: W291
                         'in the page header. If you use a white background, we show your logo with a size of up '
                         'to 1140x120 pixels. Otherwise the maximum size is 1120x120 pixels. You '
                         'can increase the size with the setting below. We recommend not using small details on the picture '
-                        'as it will be resized on smaller screens.')
+                        'as it will be resized on smaller screens. We recommend uploading a picture at least 360 '
+                        'pixels high.')
         ),
         'serializer_class': UploadedFileField,
         'serializer_kwargs': dict(
@@ -3308,7 +3310,7 @@ Your {organizer} team"""))  # noqa: W291
         'serializer_class': serializers.BooleanField,
         'form_kwargs': dict(
             label=_('Use header image in its full size'),
-            help_text=_('We recommend to upload a picture at least 1170 pixels wide.'),
+            help_text=_('We recommend uploading a picture at least 2340 pixels wide.'),
         )
     },
     'organizer_logo_image_inherit': {

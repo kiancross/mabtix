@@ -39,6 +39,10 @@
         margin-right: 10px;
         text-decoration: none;
         display: block;
+
+        img {
+            object-fit: cover;
+        }
     }
 
     .radio-box {
