@@ -35,8 +35,8 @@ from pretix.base.models import Order, OrderPosition
 from .test_cart import CartTestMixin
 
 POWERED_BY = (
-    '<a href="https://mabtix.com" target="_blank" rel="noopener">powered by mabtix</a> '
-    '<a href="https://pretix.eu" target="_blank" rel="noopener">based on pretix</a>'
+    'powered by <a href="https://mabtix.com" target="_blank" rel="noopener">mabtix</a>, '
+    'based on <a href="https://pretix.eu" target="_blank" rel="noopener">pretix</a>'
 )
 
 

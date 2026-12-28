@@ -32,14 +32,15 @@ from pretix.base.templatetags.safelink import safelink as sl
 
 
 def get_credit(safelink=True):
-    def link_to(url):
-        return format_html('href="{}" target="_blank" rel="noopener"', sl(url) if safelink else url)
+    def link_to(url, text):
+        return format_html(
+            '<a href="{}" target="_blank" rel="noopener">{}</a>', sl(url) if safelink else url, text
+        )
 
     return format_html(
-        gettext('<a {a_name_attr}>powered by {name}</a> <a {a_attr}>based on pretix</a>'),
-        name='mabtix',
-        a_name_attr=link_to('https://mabtix.com'),
-        a_attr=link_to('https://pretix.eu'),
+        gettext('powered by {name}, based on {pretix}'),
+        name=link_to('https://mabtix.com', 'mabtix'),
+        pretix=link_to('https://pretix.eu', 'pretix'),
     )
 
 
