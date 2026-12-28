@@ -188,11 +188,12 @@ def get_theme_vars_css(obj, widget=False):
         sassrules.append("$in-border-radius-large: 0;")
         sassrules.append("$in-border-radius-small: 0;")
 
+    event = obj if isinstance(obj, Event) else None
     font = obj.settings.get("primary_font")
-    if font != "Open Sans" and not widget:
+    if font != "Open Sans" and font in get_fonts(event) and not widget:
         sassrules.append(get_font_stylesheet(
             font,
-            event=obj if isinstance(obj, Event) else None,
+            event=event,
             organizer=obj.organizer if isinstance(obj, Event) else obj,
             absolute=False,
         ))
