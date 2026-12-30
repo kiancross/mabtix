@@ -1,6 +1,7 @@
 {% load compress %}
 {% load i18n %}
 {% load static %}
+{% load instance_icon %}
 <!DOCTYPE html>
 <html>
 <head>
@@ -10,7 +11,12 @@
     {% endcompress %}
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta charset="utf-8">
-    <link rel="icon" href="{% static "pretixbase/img/favicon.ico" %}">
+    {% instance_icon_links as icon_links %}
+    {% if icon_links %}
+        {{ icon_links }}
+    {% else %}
+        <link rel="icon" href="{% static "pretixbase/img/favicon.ico" %}">
+    {% endif %}
     <script type="text/javascript" src="{% static "pretixbase/js/errors.js" %}"></script>
     {% block custom_header %}{% endblock %}
     {% if css_theme %}

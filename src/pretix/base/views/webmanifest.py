@@ -19,6 +19,9 @@
 # You should have received a copy of the GNU Affero General Public License along with this program.  If not, see
 # <https://www.gnu.org/licenses/>.
 #
+import json
+
+from django.conf import settings
 from django.http import HttpResponse
 from django.templatetags.static import static
 from django.views.decorators.cache import cache_page
@@ -26,27 +29,20 @@ from django.views.decorators.cache import cache_page
 
 @cache_page(3600)
 def webmanifest(request):
+    if settings.PRETIX_INSTANCE_ICON:
+        icons = {'512x512': settings.PRETIX_INSTANCE_ICON}
+    else:
+        icons = {size: f'pretixbase/img/icons/android-chrome-{size}.png' for size in ('192x192', '512x512')}
+
     return HttpResponse(
         """{
     "name": "",
     "short_name": "",
-    "icons": [
-        {
-            "src": "%s",
-            "sizes": "192x192",
-            "type": "image/png"
-        },
-        {
-            "src": "%s",
-            "sizes": "512x512",
-            "type": "image/png"
-        }
-    ],
+    "icons": %s,
     "theme_color": "#3b1c4a",
     "background_color": "#3b1c4a",
     "display": "standalone"
-}""" % (
-            static('pretixbase/img/icons/android-chrome-192x192.png'),
-            static('pretixbase/img/icons/android-chrome-512x512.png'),
-        ), content_type='text/json'
+}""" % json.dumps([
+            {'src': static(path), 'sizes': size, 'type': 'image/png'} for size, path in icons.items()
+        ]), content_type='text/json'
     )

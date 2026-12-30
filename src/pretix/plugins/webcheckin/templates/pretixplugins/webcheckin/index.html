@@ -1,5 +1,6 @@
 {% load compress %}
 {% load static %}
+{% load instance_icon %}
 {% load i18n %}
 {% load statici18n %}
 {% load eventurl %}
@@ -19,7 +20,12 @@
     {% endif %}
     {{ html_head|safe }}
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="icon" href="{% static "pretixbase/img/favicon.ico" %}">
+    {% instance_icon_links as icon_links %}
+    {% if icon_links %}
+        {{ icon_links }}
+    {% else %}
+        <link rel="icon" href="{% static "pretixbase/img/favicon.ico" %}">
+    {% endif %}
 </head>
 <body data-datetimeformat="{{ js_datetime_format }}" data-timeformat="{{ js_time_format }}"
       data-dateformat="{{ js_date_format }}" data-datetimelocale="{{ js_locale }}"

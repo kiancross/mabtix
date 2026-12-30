@@ -1403,6 +1403,8 @@ class OrganizerFavicon(View):
         icon_file = self.request.organizer.settings.get('favicon', as_type=str, default='')[7:]
         if icon_file:
             return redirect_to_url(get_thumbnail(icon_file, '32x32^', formats=settings.PILLOW_FORMATS_QUESTIONS_FAVICON).thumb.url)
+        elif settings.PRETIX_INSTANCE_ICON:
+            return redirect_to_url(static(settings.PRETIX_INSTANCE_ICON))
         else:
             return redirect_to_url(static("pretixbase/img/favicon.ico"))
 

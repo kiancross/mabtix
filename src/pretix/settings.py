@@ -206,6 +206,10 @@ STATIC_URL = config.get('urls', 'static', fallback='/static/')
 MEDIA_URL = config.get('urls', 'media', fallback='/media/')
 
 PRETIX_INSTANCE_NAME = config.get('pretix', 'instance_name', fallback='pretix.de')
+# Paths of static files, which must be PNG pictures. The logo is shown on light backgrounds, and the
+# icon on the dark menu bar and in browser tabs.
+PRETIX_INSTANCE_LOGO = config.get('pretix', 'instance_logo', fallback=None)
+PRETIX_INSTANCE_ICON = config.get('pretix', 'instance_icon', fallback=None)
 PRETIX_REGISTRATION = config.getboolean('pretix', 'registration', fallback=False)
 PRETIX_PASSWORD_RESET = config.getboolean('pretix', 'password_reset', fallback=True)
 PRETIX_LONG_SESSIONS = config.getboolean('pretix', 'long_sessions', fallback=True)

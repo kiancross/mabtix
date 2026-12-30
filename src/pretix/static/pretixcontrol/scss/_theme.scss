@@ -643,6 +643,30 @@ fieldset[disabled] .form-control {
   }
 }
 
+.navbar-brand:has(.instance-icon) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  .instance-icon {
+    width: 30px;
+    height: 30px;
+    object-fit: contain;
+
+    + img {
+      padding-left: 12px;
+      border-left: 1px solid rgba(255, 255, 255, 0.35);
+    }
+  }
+
+  // The name of the site doesn't fit beside both icons on a phone.
+  span {
+    @media (max-width: $screen-xs-max) {
+      @include sr-only;
+    }
+  }
+}
+
 .navbar-top-links li a {
   transition: opacity 0.15s ease;
   &:hover, &:focus { opacity: 0.85; }
@@ -1823,6 +1847,28 @@ body:has(.form-signin) {
 .form-signin {
   background: white;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(0, 0, 0, 0.06);
+}
+
+.logos {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  margin: 10% auto 30px;
+
+  .instance-logo {
+    width: 110px;
+    height: 110px;
+    min-width: 0;
+    object-fit: contain;
+  }
+
+  .logo {
+    width: 190px;
+    margin: 0;
+    padding-left: 28px;
+    border-left: 1px solid #d0d0d0;
+  }
 }
 
 body:has(.form-signin) .impersonate-warning {

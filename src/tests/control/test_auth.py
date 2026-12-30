@@ -1150,3 +1150,30 @@ class PasswordChangeRequiredTest(TestCase):
 
         self.assertEqual(response.status_code, 302)
         self.assertIn('/control/settings/password/change?next=/control/events/', response['Location'])
+
+
+@pytest.mark.django_db
+def test_instance_logo_and_icon(client):
+    user = User.objects.create_user('dummy@dummy.dummy', 'dummy')
+
+    with override_settings(
+        PRETIX_INSTANCE_NAME='Example', PRETIX_INSTANCE_LOGO='example/logo.png', PRETIX_INSTANCE_ICON='example/icon.png'
+    ):
+        login_page = client.get('/control/login').content.decode()
+        client.force_login(user)
+        dashboard = client.get('/control/', follow=True).content.decode()
+
+    assert '<img src="/static/example/logo.png" alt="Example"' in login_page
+    assert '<img src="/static/example/icon.png"' in dashboard
+
+
+@pytest.mark.django_db
+def test_no_instance_logo_or_icon(client):
+    user = User.objects.create_user('dummy@dummy.dummy', 'dummy')
+
+    login_page = client.get('/control/login').content.decode()
+    client.force_login(user)
+    dashboard = client.get('/control/', follow=True).content.decode()
+
+    assert 'instance-logo' not in login_page
+    assert 'instance-icon' not in dashboard

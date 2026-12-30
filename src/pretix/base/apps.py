@@ -40,6 +40,7 @@ class PretixBaseConfig(AppConfig):
     label = 'pretixbase'
 
     def ready(self):
+        from . import checks  # NOQA
         from . import exporter  # NOQA
         from . import payment  # NOQA
         from . import exporters  # NOQA
