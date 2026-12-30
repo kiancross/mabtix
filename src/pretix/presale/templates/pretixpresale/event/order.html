@@ -10,6 +10,7 @@
 {% load phone_format %}
 {% load rich_text %}
 {% load getitem %}
+{% load invoice_transmission %}
 {% block title %}
     {% if "thanks" in request.GET or "paid" in request.GET %}
         {% trans "Thank you!" %}
@@ -336,7 +337,7 @@
                                 <dt>{% trans "Internal Reference" %}</dt>
                                 <dd>{{ order.invoice_address.internal_reference }}</dd>
                             {% endif %}
-                            {% for k, v in order.invoice_address.describe_transmission %}
+                            {% for k, v in order.invoice_address|describe_transmission:request.event %}
                                 <dt>{{ k }}</dt>
                                 <dd>{{ v }}</dd>
                             {% endfor %}
