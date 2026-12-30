@@ -647,6 +647,47 @@ fieldset[disabled] .form-control {
   &:hover, &:focus { opacity: 0.85; }
 }
 
+// On phones, these links are shown as rows in the menu, instead of side by side
+// in the bar.
+@media (max-width: $screen-xs-max) {
+  .navbar-top-links.navbar-nav-collapse {
+    margin: 0;
+
+    > li {
+      display: block;
+      margin: 0;
+      border-top: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    > li > a, #button-sudo {
+      width: 100%;
+      min-height: 0;
+      padding: 12px 15px;
+      line-height: 20px;
+      text-align: start;
+      overflow-wrap: anywhere;
+    }
+
+    > li .fa {
+      width: 1.3em;
+      text-align: center;
+    }
+  }
+
+  .navbar-toggle.danger:focus-visible {
+    outline: 2px solid #fff;
+  }
+}
+
+// Bootstrap's script closes the menu by setting the height of these links to
+// zero. Override that on wide screens, which always show them.
+@media (min-width: $screen-sm-min) {
+  .navbar-top-links.navbar-nav-collapse {
+    display: block !important;
+    height: auto !important;
+  }
+}
+
 .navbar-default.sidebar {
   background: #fff;
 }

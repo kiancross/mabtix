@@ -128,6 +128,12 @@
                             <i class="fa fa-eye"></i>
                         </a>
                     {% endif %}
+                    {% if request.user.is_staff and staff_session %}
+                        <a href="{% url 'control:user.sudo.stop' %}" title="{% trans "End admin session" %}"
+                                aria-label="{% trans "End admin session" %}" class="navbar-toggle mobile-navbar-view-link danger">
+                            <i class="fa fa-id-card"></i>
+                        </a>
+                    {% endif %}
                     <a class="navbar-brand" href="{% url "control:index" %}">
                         <img src="{% static "pretixbase/img/pretix-icon-white-mini.svg" %}" />
                         <span>
@@ -159,7 +165,7 @@
                         </li>
                     {% endif %}
                 </ul>
-                <ul class="nav navbar-nav navbar-top-links navbar-right flip">
+                <ul class="nav navbar-nav navbar-top-links navbar-right flip navbar-nav-collapse">
                     {% for nav in nav_topbar %}
                         <li {% if nav.children %}class="dropdown"{% endif %}>
                             <a href="{{ nav.url }}" title="{{ nav.title }}" {% if nav.active %}class="active"{% endif %}
@@ -213,6 +219,7 @@
                         <li>
                             <a href="{% url 'control:global.update' %}" class="danger">
                                 <i class="fa fa-bell"></i>
+                                <span class="visible-xs-inline">{% trans "pretix update available" %}</span>
                             </a>
                         </li>
                     {% endif %}

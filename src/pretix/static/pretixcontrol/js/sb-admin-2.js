@@ -9,13 +9,12 @@
 // Sets the min-height of #page-wrapper to window size
 $(window).bind('load resize', function () {
 	'use strict'
-	let topOffset = 50,
+	const topOffset = 50,
 		width = (this.window.innerWidth > 0) ? this.window.innerWidth : this.screen.width
 	if (width < 768) {
-		$('div.navbar-collapse').addClass('collapse')
-		topOffset = 100 // 2-row-menu
+		$('.navbar-nav-collapse').addClass('collapse')
 	} else {
-		$('div.navbar-collapse').removeClass('collapse')
+		$('.navbar-nav-collapse').removeClass('collapse')
 	}
 
 	let height = ((this.window.innerHeight > 0) ? this.window.innerHeight : this.screen.height) - 1
