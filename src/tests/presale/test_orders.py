@@ -240,6 +240,25 @@ class OrdersTest(BaseOrdersTest):
         assert "Peter" in response.content.decode()
         assert "Lukas" not in response.content.decode()
 
+    def test_invoice_transmission_type_only_shown_if_there_is_a_choice(self):
+        url = '/%s/%s/order/%s/%s/' % (self.orga.slug, self.event.slug, self.order.code, self.order.secret)
+        with scopes_disabled():
+            InvoiceAddress.objects.create(
+                order=self.order, is_business=True, company='Sample Ltd', country='DE',
+                transmission_type='email', transmission_info={'transmission_email_address': 'invoices@example.org'},
+            )
+
+        # The test plugin can also send invoices to businesses through Peppol.
+        response = self.client.get(url)
+        assert 'Transmission type' in response.content.decode()
+
+        self.event.disable_plugin('tests.testdummy')
+        self.event.save()
+
+        response = self.client.get(url)
+        assert 'Transmission type' not in response.content.decode()
+        assert 'invoices@example.org' in response.content.decode()
+
     def test_ticket_detail(self):
         response = self.client.get(
             '/%s/%s/ticket/%s/%s/%s/' % (self.orga.slug, self.event.slug, self.order.code,

@@ -5,6 +5,7 @@
 {% load eventurl %}
 {% load eventsignal %}
 {% load getitem %}
+{% load invoice_transmission %}
 {% block title %}{% trans "Review order" %}{% endblock %}
 {% block content %}
     <h2>{% trans "Review order" %}</h2>
@@ -111,7 +112,7 @@
                                     <dt>{% trans "Internal reference" %}</dt>
                                     <dd>{{ addr.internal_reference }}</dd>
                                 {% endif %}
-                                {% for k, v in addr.describe_transmission %}
+                                {% for k, v in addr|describe_transmission:request.event %}
                                     <dt>{{ k }}</dt>
                                     <dd>{{ v }}</dd>
                                 {% endfor %}
