@@ -27,15 +27,12 @@ from bs4 import BeautifulSoup
 from django.core.exceptions import ValidationError
 from django.test import RequestFactory
 from django.utils.timezone import now
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext as _
 from django_scopes import scope
 from i18nfield.strings import LazyI18nString
 
 from pretix.base.models import Event, Order, Organizer
 from pretix.plugins.banktransfer.payment import BankTransfer
-
-# The English translation file changes this label, so its text depends on whether the translations are compiled.
-REFERENCE_LABEL = _('Reference code (important):')
 
 
 @pytest.fixture
@@ -120,21 +117,21 @@ def labels_and_values_in(description_list):
 @pytest.mark.django_db
 def test_checkout(provider, payment):
     assert main_details_in(render_checkout(provider, payment)) == {
-        REFERENCE_LABEL: 'DUMMY-FOO',
-        'Account name:': 'Party Committee',
-        'Sort code:': '01-23-45',
-        'Account number:': '01234567',
+        _('Reference code (important):'): 'DUMMY-FOO',
+        _('Account name') + ':': 'Party Committee',
+        _('Sort code') + ':': '01-23-45',
+        _('Account number') + ':': '01234567',
     }
 
 
 @pytest.mark.django_db
 def test_order_page(provider, payment):
     assert main_details_in(render_order_page(provider, payment)) == {
-        REFERENCE_LABEL: 'DUMMY-FOO',
-        'Amount:': '£23.00',
-        'Account name:': 'Party Committee',
-        'Sort code:': '01-23-45',
-        'Account number:': '01234567',
+        _('Reference code (important):'): 'DUMMY-FOO',
+        _('Amount:'): '£23.00',
+        _('Account name') + ':': 'Party Committee',
+        _('Sort code') + ':': '01-23-45',
+        _('Account number') + ':': '01234567',
     }
 
 
@@ -165,10 +162,10 @@ def test_international_details_on_pages(provider, payment, render_page):
     save_bank_details(provider, uk_iban='GB33BUKB20201555555555', uk_bic='BUKBGB22')
 
     assert international_details_in(render_page(provider, payment)) == {
-        REFERENCE_LABEL: 'DUMMY-FOO',
-        'Account name:': 'Party Committee',
-        'IBAN:': 'GB33 BUKB 2020 1555 5555 55',
-        'SWIFT/BIC:': 'BUKBGB22',
+        _('Reference code (important):'): 'DUMMY-FOO',
+        _('Account name') + ':': 'Party Committee',
+        _('IBAN') + ':': 'GB33 BUKB 2020 1555 5555 55',
+        _('SWIFT/BIC') + ':': 'BUKBGB22',
     }
 
 
@@ -234,14 +231,14 @@ def test_checkout_before_reference_is_known(provider, payment, event):
 
     html = render_checkout(provider, payment)
     assert main_details_in(html) == {
-        'Account name:': 'Party Committee',
-        'Sort code:': '01-23-45',
-        'Account number:': '01234567',
+        _('Account name') + ':': 'Party Committee',
+        _('Sort code') + ':': '01-23-45',
+        _('Account number') + ':': '01234567',
     }
     assert international_details_in(html) == {
-        'Account name:': 'Party Committee',
-        'IBAN:': 'GB33 BUKB 2020 1555 5555 55',
-        'SWIFT/BIC:': 'BUKBGB22',
+        _('Account name') + ':': 'Party Committee',
+        _('IBAN') + ':': 'GB33 BUKB 2020 1555 5555 55',
+        _('SWIFT/BIC') + ':': 'BUKBGB22',
     }
 
 
