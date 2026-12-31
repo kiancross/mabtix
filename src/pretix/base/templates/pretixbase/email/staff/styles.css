@@ -114,8 +114,8 @@ h1 a {
 }
 
 {% comment %}
-Outlook on Windows ignores a margin on a table, so an element of this class goes below
-a table instead.
+An empty element of this class adds space below a table. A margin on the table
+wouldn't work, because Outlook on Windows ignores it.
 {% endcomment %}
 .gap {
     font-size: 16px;

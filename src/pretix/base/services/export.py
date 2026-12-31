@@ -344,6 +344,8 @@ def _run_scheduled_export(schedule, context: Union[Event, Organizer], exporter, 
                     template='pretixbase/email/export_failed.html',
                     context={
                         'url': config_url,
+                        'event': context if isinstance(context, Event) else None,
+                        'organizer': context if isinstance(context, Organizer) else None,
                         'reason': msg,
                         'soft': soft,
                         'instance': settings.PRETIX_INSTANCE_NAME,

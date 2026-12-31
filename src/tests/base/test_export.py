@@ -105,6 +105,7 @@ def test_event_fail_invalid_config(event, user):
     assert s.error_counter == 1
     assert len(djmail.outbox) == 1
     assert djmail.outbox[0].subject == "Scheduled export failed"
+    assert f"Event: {event.name}" in djmail.outbox[0].body
     assert "Reason: Export type not found" in djmail.outbox[0].body
     assert djmail.outbox[0].to == [user.email]
 
@@ -236,6 +237,7 @@ def test_organizer_fail_invalid_config(event, user):
     assert s.error_counter == 1
     assert len(djmail.outbox) == 1
     assert djmail.outbox[0].subject == "Scheduled export failed"
+    assert f"Organizer: {event.organizer.name}" in djmail.outbox[0].body
     assert "Reason: Export type not found" in djmail.outbox[0].body
     assert djmail.outbox[0].to == [user.email]
 

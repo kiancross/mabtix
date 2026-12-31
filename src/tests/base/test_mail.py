@@ -911,7 +911,7 @@ def test_failed_export_email_has_warning_unless_failure_is_soft(env, is_soft_fai
 @pytest.mark.django_db
 @pytest.mark.parametrize('template, value_names', [
     ('pretixbase/email/cancel_confirm.html', ['event', 'amount', 'confirmation_code']),
-    ('pretixbase/email/export_failed.html', ['reason']),
+    ('pretixbase/email/export_failed.html', ['event', 'reason']),
     ('pretixbase/email/shred_completed.html', ['organizer', 'event', 'start_time', 'shredders']),
     ('pretixcontrol/email/confirmation_code.html', ['reason', 'code']),
     ('pretixcontrol/email/email_setup.html', ['code', 'address']),
