@@ -44,7 +44,10 @@ def get_refund_export_csv(refund_export: RefundExport):
     output = StreamWriter(byte_data)
 
     writer = csv.writer(output)
-    writer.writerow([_("Payer"), "IBAN", "BIC", _("Amount"), _("Currency"), _("Code"), _("Comment")])
+    writer.writerow([
+        _("Payer"), "IBAN", "BIC", _("Amount"), _("Currency"), _("Code"), _("Comment"),
+        _("Sort code"), _("Account number"), _("Note"),
+    ])
     for row in refund_export.rows_data:
         bic = ''
         if row.get('bic'):
@@ -56,12 +59,15 @@ def get_refund_export_csv(refund_export: RefundExport):
                 bic = row['bic']
         writer.writerow([
             row['payer'],
-            row['iban'],
+            row['iban'] or '',
             bic,
             localize(Decimal(row['amount'])),
             refund_export.currency,
             row['id'],
             row.get('comment') or '',
+            row.get('sort_code') or '',
+            row.get('account_number') or '',
+            row.get('note') or '',
         ])
 
     filename = _get_filename(refund_export) + ".csv"

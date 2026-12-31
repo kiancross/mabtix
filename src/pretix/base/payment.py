@@ -1070,6 +1070,16 @@ class BasePaymentProvider:
         """
         return
 
+    def new_refund_control_form_has_input(self, request: HttpRequest) -> bool:
+        """
+        Will be called when a refund is created without an amount for this payment provider. You should return
+        ``True`` if the user has filled in the form from ``new_refund_control_form_render``. The user will then
+        see an error message, because the input would otherwise be lost.
+
+        The default implementation returns ``False``.
+        """
+        return False
+
     def new_refund_control_form_process(self, request: HttpRequest, amount: Decimal, order: Order) -> OrderRefund:
         """
         Process a backend user's request to initiate a new refund with an amount of ``amount`` for ``order``.

@@ -28,4 +28,6 @@ register = template.Library()
 def sortcodeformat(value):
     if not value:
         return ''
+    # A refund that was created with the API can have a sort code that is a number.
+    value = str(value)
     return '-'.join(value[i:i + 2] for i in range(0, len(value), 2))

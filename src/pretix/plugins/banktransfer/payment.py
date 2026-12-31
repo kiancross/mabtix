@@ -60,6 +60,9 @@ from pretix.plugins.banktransfer.templatetags.sortcodeformat import (
 )
 from pretix.presale.views.cart import cart_session
 
+# The keys in the info of a refund that say where to send the money.
+RECIPIENT_KEYS = ('payer', 'iban', 'bic', 'sort_code', 'account_number', 'note')
+
 
 class BankTransfer(BasePaymentProvider):
     identifier = 'banktransfer'
@@ -504,8 +507,9 @@ class BankTransfer(BasePaymentProvider):
         d = obj.info_data
         d['reference'] = '█'
         d['payer'] = '█'
-        if 'send_invoice_to' in d:
-            d['send_invoice_to'] = '█'
+        for key in ('send_invoice_to', 'sort_code', 'account_number', 'note'):
+            if key in d:
+                d[key] = '█'
         d['_shredded'] = True
         obj.info = json.dumps(d)
         obj.save(update_fields=['info'])
@@ -563,7 +567,7 @@ class BankTransfer(BasePaymentProvider):
         We just keep a created refund object. It will be marked as done using the control view
         for bank transfer refunds.
         """
-        if refund.info_data.get('iban'):
+        if refund.info_data.get('iban') or refund.info_data.get('sort_code'):
             return  # we're already done here
 
         if refund.payment is None:
@@ -577,11 +581,41 @@ class BankTransfer(BasePaymentProvider):
         refund.save(update_fields=["info"])
 
     def refund_control_render(self, request: HttpRequest, refund: OrderRefund) -> str:
-        return self._render_control_info(request, refund.order, refund.info_data)
+        info = refund.info_data
+
+        labels = {
+            'payer': _('Account holder'),
+            'sort_code': _('Sort code'),
+            'account_number': _('Account number'),
+            'iban': _('IBAN'),
+            'bic': _('BIC'),
+            'note': _('Note'),
+            # A refund that was created with the API can have the details of a bank transaction too.
+            'date': _('Payment date'),
+            'full_amount': _('Transfer amount'),
+            'reference': _('Reference'),
+        }
+        details = [(key, label, info[key]) for key, label in labels.items() if info.get(key)]
+
+        if not details:
+            return ''
+
+        template = get_template('pretixplugins/banktransfer/refund_control.html')
+        return template.render({
+            'refund': refund,
+            'currency': self.event.currency,
+            'details': details,
+        })
 
     class NewRefundForm(forms.Form):
         payer = forms.CharField(
             label=_('Account holder'),
+        )
+        sort_code = SortCodeField(
+            label=_('Sort code'),
+        )
+        account_number = AccountNumberField(
+            label=_('Account number'),
         )
         iban = IBANFormField(
             label=_('IBAN'),
@@ -590,9 +624,18 @@ class BankTransfer(BasePaymentProvider):
             label=_('BIC (optional)'),
             required=False,
         )
+        note = forms.CharField(
+            label=_('Note (optional)'),
+            max_length=255,
+        )
 
-        def __init__(self, *args, **kwargs):
+        def __init__(self, *args, has_uk_account, **kwargs):
             super().__init__(*args, **kwargs)
+
+            if not has_uk_account:
+                del self.fields['sort_code']
+                del self.fields['account_number']
+
             for n, f in self.fields.items():
                 f.required = False
                 f.widget.is_required = False
@@ -603,16 +646,42 @@ class BankTransfer(BasePaymentProvider):
                 raise ValidationError(_("This field is required."))
             return val
 
-        def clean_iban(self):
-            val = self.cleaned_data.get('iban')
-            if not val:
-                raise ValidationError(_("This field is required."))
-            return val
+        def check_uk_details_or_iban(self, data):
+            filled_fields = {name for name in ('sort_code', 'account_number', 'iban') if data[name]}
+
+            if filled_fields not in ({'sort_code', 'account_number'}, {'iban'}):
+                raise ValidationError(_("Enter either a sort code and account number, or an IBAN."))
+
+            if data['bic'] and not data['iban']:
+                self.add_error('bic', _("Enter a BIC only with an IBAN."))
+
+        def clean(self):
+            data = super().clean()
+
+            # An invalid value is missing from the data, so the checks below would wrongly say that the field is empty.
+            has_invalid_account = any(name in self.errors for name in ('sort_code', 'account_number', 'iban', 'bic'))
+            if has_invalid_account:
+                return data
+
+            if 'sort_code' in self.fields:
+                self.check_uk_details_or_iban(data)
+            elif not data['iban']:
+                self.add_error('iban', _("This field is required."))
+
+            return data
+
+    @property
+    def has_uk_account(self):
+        return self.settings.get('bank_details_type') == 'uk'
+
+    def new_refund_control_form_has_input(self, request: HttpRequest) -> bool:
+        return any(request.POST.get(f"refund-banktransfer-{name}") for name in self.NewRefundForm.base_fields)
 
     def new_refund_control_form_render(self, request: HttpRequest, order: Order) -> str:
         f = self.NewRefundForm(
             prefix="refund-banktransfer",
-            data=request.POST if request.method == "POST" and request.POST.get("refund-banktransfer-iban") else None,
+            data=request.POST if self.new_refund_control_form_has_input(request) else None,
+            has_uk_account=self.has_uk_account,
         )
         template = get_template('pretixplugins/banktransfer/new_refund_control_form.html')
         ctx = {
@@ -623,16 +692,14 @@ class BankTransfer(BasePaymentProvider):
     def new_refund_control_form_process(self, request: HttpRequest, amount: Decimal, order: Order) -> OrderRefund:
         f = self.NewRefundForm(
             prefix="refund-banktransfer",
-            data=request.POST
+            data=request.POST,
+            has_uk_account=self.has_uk_account,
         )
         if not f.is_valid():
             raise ValidationError(_('Your input was invalid, please see below for details.'))
-        d = {
-            'payer': f.cleaned_data['payer'],
-            'iban': self.norm(f.cleaned_data['iban']),
-        }
-        if f.cleaned_data.get('bic'):
-            d['bic'] = f.cleaned_data['bic']
+        d = {key: value for key, value in f.cleaned_data.items() if value}
+        if 'iban' in d:
+            d['iban'] = self.norm(d['iban'])
         return OrderRefund(
             order=order,
             payment=None,

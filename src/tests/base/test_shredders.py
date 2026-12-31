@@ -31,7 +31,8 @@ from django_scopes import scope
 
 from pretix.base.models import (
     CachedCombinedTicket, CachedTicket, Event, InvoiceAddress, Order,
-    OrderPayment, OrderPosition, Organizer, OutgoingMail, QuestionAnswer,
+    OrderPayment, OrderPosition, OrderRefund, Organizer, OutgoingMail,
+    QuestionAnswer,
 )
 from pretix.base.services.invoices import generate_invoice, invoice_pdf_task
 from pretix.base.services.tickets import generate
@@ -472,6 +473,28 @@ def test_payment_info_shredder(event, order):
         'date': '2018-05-01',
         'payer': '█',
         'trans_id': 12
+    }
+
+
+@pytest.mark.django_db
+def test_payment_info_shredder_uk_refund(event, order):
+    refund = order.refunds.create(info=json.dumps({
+        'payer': 'Hans',
+        'sort_code': '123456',
+        'account_number': '01234567',
+        'note': 'Use the reference PARTY',
+    }), provider='banktransfer', amount=order.total, state=OrderRefund.REFUND_STATE_CREATED)
+
+    PaymentInfoShredder(event).shred_data()
+
+    refund.refresh_from_db()
+    assert refund.info_data == {
+        '_shredded': True,
+        'reference': '█',
+        'payer': '█',
+        'sort_code': '█',
+        'account_number': '█',
+        'note': '█',
     }
 
 

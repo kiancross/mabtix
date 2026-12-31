@@ -47,7 +47,7 @@ from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Count, Exists, OuterRef, Q, QuerySet
-from django.http import FileResponse, JsonResponse
+from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.functional import cached_property
@@ -69,7 +69,7 @@ from pretix.plugins.banktransfer import camtimport, csvimport, mt940import
 from pretix.plugins.banktransfer.models import (
     BankImportJob, BankTransaction, RefundExport,
 )
-from pretix.plugins.banktransfer.payment import BankTransfer
+from pretix.plugins.banktransfer.payment import RECIPIENT_KEYS, BankTransfer
 from pretix.plugins.banktransfer.refund_export import (
     build_sepa_xml, get_refund_export_csv,
 )
@@ -706,18 +706,19 @@ class OrganizerActionView(OrganizerBanktransferView, OrganizerDetailViewMixin,
 
 
 def _row_key_func(row):
-    return row['iban'], row.get('bic') or ''
+    # Refunds to the same account are united even if the names of the account holder differ.
+    account_keys = [key for key in RECIPIENT_KEYS if key != 'payer']
+    # A refund that was created with the API can have a sort code that is a number.
+    return tuple(str(row.get(key) or '') for key in account_keys)
 
 
 def _unite_transaction_rows(transaction_rows):
     united_transactions_rows = []
     transaction_rows = sorted(transaction_rows, key=_row_key_func)
-    for (iban, bic), group in itertools.groupby(transaction_rows, _row_key_func):
+    for __, group in itertools.groupby(transaction_rows, _row_key_func):
         rows = list(group)
         united_transactions_rows.append({
-            "iban": iban,
-            "bic": bic,
-            "locale": rows[0].get('locale', 'en'),
+            **rows[0],
             "id": ", ".join(sorted(set(r['id'] for r in rows))),
             "payer": ", ".join(sorted(set(r['payer'] for r in rows))),
             "amount": sum(r['amount'] for r in rows),
@@ -771,7 +772,7 @@ class RefundExportListView(ListView):
                     "id": refund.full_id,
                     "comment": refund.comment,
                     "locale": refund.order.locale,
-                    **{key: data.get(key) for key in ("payer", "iban", "bic")}
+                    **{key: data.get(key) for key in RECIPIENT_KEYS}
                 })
                 refund.done(user=self.request.user)
 
@@ -890,6 +891,8 @@ class SepaXMLExportView(SingleObjectMixin, FormView):
 
     def dispatch(self, request, *args, **kwargs):
         self.object: RefundExport = self.get_object()
+        if not self.object.supports_sepa:
+            raise Http404()
         return super().dispatch(request, *args, **kwargs)
 
     def form_valid(self, form):

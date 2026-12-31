@@ -51,4 +51,5 @@ def test_invalid_account_number(value):
 
 def test_format_sort_code():
     assert sortcodeformat('012345') == '01-23-45'
+    assert sortcodeformat(123456) == '12-34-56'
     assert sortcodeformat(None) == ''

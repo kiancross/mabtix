@@ -990,8 +990,15 @@ class OrderRefundDone(OrderView):
         return redirect(self.get_order_url())
 
     def get(self, *args, **kwargs):
+        provider = self.refund.payment_provider
+        html_info = ''
+        if provider:
+            html_info = provider.refund_control_render(self.request, self.refund) or ''
+
         return render(self.request, 'pretixcontrol/order/refund_done.html', {
             'order': self.order,
+            'refund': self.refund,
+            'html_info': html_info,
         })
 
 
@@ -1319,6 +1326,10 @@ class OrderRefundView(OrderView):
                     refund.comment = comment
                     refund.source = OrderRefund.REFUND_SOURCE_ADMIN
                     refunds.append(refund)
+            elif prov.new_refund_control_form_has_input(self.request):
+                messages.error(self.request, _('Enter the amount to refund by "{method}", or remove the details that '
+                                               'you entered for it.').format(method=prov.verbose_name))
+                is_valid = False
 
         for p in payments:
             value = self.request.POST.get('refund-{}'.format(p.pk), '0') or '0'
@@ -1385,7 +1396,7 @@ class OrderRefundView(OrderView):
                             ))
                         elif r.state == OrderRefund.REFUND_STATE_CREATED:
                             messages.info(self.request, _('A refund of {} has been saved, but not yet '
-                                                          'fully executed. You can mark it as complete '
+                                                          'fully executed. You can mark it as done '
                                                           'below.').format(
                                 money_filter(r.amount, self.request.event.currency)
                             ))

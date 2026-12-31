@@ -128,6 +128,8 @@ The provider class
 
    .. automethod:: new_refund_control_form_render
 
+   .. automethod:: new_refund_control_form_has_input
+
    .. automethod:: new_refund_control_form_process
 
    .. automethod:: api_payment_details

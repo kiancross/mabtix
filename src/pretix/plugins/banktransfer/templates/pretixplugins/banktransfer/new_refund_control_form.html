@@ -2,7 +2,22 @@
 {% load ibanformat %}
 {% load bootstrap3 %}
 
-{% bootstrap_field form.payer layout="inline" placeholder=_("Account holder") %}
-{% bootstrap_field form.iban layout="inline" placeholder=_("IBAN") %}
-{% bootstrap_field form.bic layout="inline" placeholder=_("BIC (optional)") %}
+<div class="helper-space-below">
+    {% bootstrap_field form.payer layout="inline" placeholder=_("Account holder") %}
+</div>
+{% if form.sort_code %}
+    <div class="helper-space-below">
+        {% bootstrap_field form.sort_code layout="inline" placeholder=_("Sort code") %}
+        {% bootstrap_field form.account_number layout="inline" placeholder=_("Account number") %}
+    </div>
+    <p>{% trans "or" %}</p>
+{% endif %}
+<div class="helper-space-below">
+    {% bootstrap_field form.iban layout="inline" placeholder=_("IBAN") %}
+    {% bootstrap_field form.bic layout="inline" placeholder=_("BIC (optional)") %}
+</div>
+<div class="helper-space-below">
+    {% bootstrap_field form.note layout="inline" placeholder=_("Note (optional)") %}
+    <span class="help-block">{% trans "Only staff can see the note." %}</span>
+</div>
 {% bootstrap_form_errors form error_types="all" %}

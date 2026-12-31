@@ -1,0 +1,20 @@
+{% load i18n %}
+{% load money %}
+{% load sortcodeformat %}
+
+<dl class="dl-horizontal">
+    {% if refund.state == "created" %}
+        <dt>{% trans "Amount" %}</dt>
+        <dd>
+            {{ refund.amount|money:currency }}
+            {% include "pretixplugins/banktransfer/copy_button.html" with text=refund.amount|money_numberfield:currency %}
+        </dd>
+    {% endif %}
+    {% for key, label, value in details %}
+        <dt>{{ label }}</dt>
+        <dd>
+            {% if key == "sort_code" %}{{ value|sortcodeformat }}{% else %}{{ value }}{% endif %}
+            {% include "pretixplugins/banktransfer/copy_button.html" with text=value %}
+        </dd>
+    {% endfor %}
+</dl>

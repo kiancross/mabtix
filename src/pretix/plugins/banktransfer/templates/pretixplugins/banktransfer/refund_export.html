@@ -84,7 +84,7 @@
                                href="{% url "plugins:banktransfer:refunds.download" organizer=request.organizer.slug event=export.event.slug id=export.id %}">
                                 <span class="fa fa-download"></span> {% trans "Download CSV" %}
                             </a>
-                            {% if export.currency == "EUR" %}
+                            {% if export.supports_sepa %}
                                 <a class="btn btn-default"
                                    href="{% url "plugins:banktransfer:refunds.sepa" organizer=request.organizer.slug event=export.event.slug id=export.id %}">
                                     {% trans "SEPA XML" %}
@@ -95,7 +95,7 @@
                                href="{% url "plugins:banktransfer:refunds.download" organizer=export.organizer.slug id=export.id %}">
                                 <span class="fa fa-download"></span> {% trans "Download CSV" %}
                             </a>
-                            {% if export.currency == "EUR" %}
+                            {% if export.supports_sepa %}
                                 <a class="btn btn-default"
                                    href="{% url "plugins:banktransfer:refunds.sepa" organizer=export.organizer.slug id=export.id %}">
                                     {% trans "SEPA XML" %}

@@ -19,12 +19,14 @@
 # You should have received a copy of the GNU Affero General Public License along with this program.  If not, see
 # <https://www.gnu.org/licenses/>.
 #
+import csv
 import json
 from datetime import timedelta
 from decimal import Decimal
 
 import pytest
 from django.utils.timezone import now
+from django_scopes import scope
 
 from pretix.base.models import Event, Order, OrderRefund, Organizer, Team, User
 from pretix.plugins.banktransfer.models import RefundExport
@@ -195,6 +197,81 @@ def test_export_refunds_omit_invalid_bic(client, env, url_prefix):
     assert "TROLOLO" not in r
 
 
+def create_uk_refund(order):
+    return order.refunds.create(
+        amount=Decimal("5"), provider='banktransfer', state=OrderRefund.REFUND_STATE_CREATED,
+        source=OrderRefund.REFUND_SOURCE_ADMIN,
+        info=json.dumps({
+            'payer': "Jo Bloggs",
+            'sort_code': "012345",
+            'account_number': "01234567",
+            'note': "Use the reference PARTY",
+        })
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("unite", ["", "on"])
+def test_csv_file_with_uk_refund(client, env, unite):
+    event, _user, iban_refund = env
+    with scope(organizer=event.organizer):
+        uk_refund = create_uk_refund(iban_refund.order)
+
+    client.login(email='dummy@dummy.dummy', password='dummy')
+    client.post('/control/event/dummy/dummy/banktransfer/refunds/', {"unite_transactions": unite})
+    export = RefundExport.objects.get()
+    response = client.get(f'/control/event/dummy/dummy/banktransfer/export/{export.id}/')
+
+    csv_file = b"".join(response.streaming_content).decode()
+    rows = {row["Code"]: row for row in csv.DictReader(csv_file.splitlines())}
+    assert rows == {
+        iban_refund.full_id: {
+            "Payer": "Abc Def",
+            "IBAN": "DE27520521540534534466",
+            "BIC": "HELADEF1MEG",
+            "Amount": "23.00",
+            "Currency": "EUR",
+            "Code": iban_refund.full_id,
+            "Comment": "",
+            "Sort code": "",
+            "Account number": "",
+            "Note": "",
+        },
+        uk_refund.full_id: {
+            "Payer": "Jo Bloggs",
+            "IBAN": "",
+            "BIC": "",
+            "Amount": "5.00",
+            "Currency": "EUR",
+            "Code": uk_refund.full_id,
+            "Comment": "",
+            "Sort code": "012345",
+            "Account number": "01234567",
+            "Note": "Use the reference PARTY",
+        },
+    }
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("unite", ["", "on"])
+def test_no_sepa_file_with_uk_refund(client, env, unite):
+    event, _user, iban_refund = env
+    with scope(organizer=event.organizer):
+        create_uk_refund(iban_refund.order)
+
+    client.login(email='dummy@dummy.dummy', password='dummy')
+    response = client.post(
+        '/control/event/dummy/dummy/banktransfer/refunds/', {"unite_transactions": unite}, follow=True
+    )
+    page = response.content.decode()
+    assert "Download CSV" in page
+    assert "SEPA XML" not in page
+
+    export = RefundExport.objects.get()
+    response = client.get(f'/control/event/dummy/dummy/banktransfer/sepa-export/{export.id}/')
+    assert response.status_code == 404
+
+
 def test_unite_transaction_rows():
     rows = sorted([
         {
@@ -259,3 +336,38 @@ def test_unite_transaction_rows():
             'comment': None,
             'amount': Decimal('20.00'),
         }], key=_row_key_func)
+
+
+def create_uk_transaction_row(refund_id, **details):
+    return {
+        'id': refund_id,
+        'payer': "Jo Bloggs",
+        'sort_code': "123456",
+        'account_number': "01234567",
+        'note': None,
+        'comment': None,
+        'amount': Decimal("5.00"),
+        **details
+    }
+
+
+def test_unite_refunds_to_same_uk_account():
+    # A refund that was created with the API can have a sort code that is a number.
+    rows = [create_uk_transaction_row("PARTY-R-1"), create_uk_transaction_row("PARTY-R-2", sort_code=123456)]
+
+    assert _unite_transaction_rows(rows) == [
+        create_uk_transaction_row("PARTY-R-1, PARTY-R-2", amount=Decimal("10.00"))
+    ]
+
+
+@pytest.mark.parametrize("different_detail", [
+    {'sort_code': "654321"},
+    {'account_number': "76543210"},
+    {'note': "Use the reference PARTY"},
+])
+def test_do_not_unite_refunds_with_different_uk_details(different_detail):
+    rows = [create_uk_transaction_row("PARTY-R-1"), create_uk_transaction_row("PARTY-R-2", **different_detail)]
+
+    united_rows = _unite_transaction_rows(rows)
+
+    assert sorted(united_rows, key=lambda row: row['id']) == rows

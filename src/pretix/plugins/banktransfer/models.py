@@ -148,3 +148,8 @@ class RefundExport(models.Model):
     @property
     def cnt(self):
         return len(self.rows_data)
+
+    @property
+    def supports_sepa(self):
+        # Refunds to a UK sort code have no IBAN, which a SEPA file needs.
+        return self.currency == "EUR" and all(row.get("iban") for row in self.rows_data)
