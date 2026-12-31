@@ -578,9 +578,10 @@ fieldset[disabled] .form-control {
   cursor: not-allowed;
 }
 
-// Links shown as small buttons: a lone link in help text (e.g. "Change email
-// address") and links in static form rows (password, 2FA, etc.)
-.help-block > a:only-child,
+// Show links in static form rows, and help text that is just a link, as small
+// buttons. :only-child ignores any text around a link, so also look for an icon,
+// which links in the middle of a sentence don't have.
+.help-block > a:only-child:has(> .fa),
 .static-form-row a {
   display: inline-block;
   padding: 4px 12px;
