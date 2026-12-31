@@ -436,7 +436,7 @@ def test_order_list_filter_subevent_date(token_client, device, organizer, event,
 
 @pytest.mark.django_db
 def test_order_list(token_client, organizer, event, order, item, taxrule, question, device):
-    res = dict(TEST_ORDER_RES)
+    res = copy.deepcopy(TEST_ORDER_RES)
     with scopes_disabled():
         res["positions"][0]["id"] = order.positions.first().pk
         res["fees"][0]["id"] = order.fees.first().pk
@@ -551,11 +551,12 @@ def test_order_list(token_client, organizer, event, order, item, taxrule, questi
 
 
 @pytest.mark.django_db
-def test_order_detail(token_client, organizer, event, order, item, taxrule, question):
-    res = dict(TEST_ORDER_RES)
+def test_order_detail(token_client, organizer, event, order, item, taxrule, question, device):
+    res = copy.deepcopy(TEST_ORDER_RES)
     with scopes_disabled():
         res["positions"][0]["id"] = order.positions.first().pk
         res["positions"][0]["print_logs"][0]["id"] = order.positions.first().print_logs.first().pk
+        res["positions"][0]["print_logs"][0]["device_id"] = device.device_id
         res["fees"][0]["id"] = order.fees.first().pk
     res["positions"][0]["item"] = item.pk
     res["fees"][0]["tax_rule"] = taxrule.pk
@@ -1278,11 +1279,12 @@ def test_orderposition_list(
 
 
 @pytest.mark.django_db
-def test_orderposition_detail(token_client, organizer, event, order, item, question):
-    res = dict(TEST_ORDERPOSITION_RES)
+def test_orderposition_detail(token_client, organizer, event, order, item, question, device):
+    res = copy.deepcopy(TEST_ORDERPOSITION_RES)
     with scopes_disabled():
         op = order.positions.first()
         res["print_logs"][0]["id"] = op.print_logs.first().pk
+        res["print_logs"][0]["device_id"] = device.device_id
     res["id"] = op.pk
     res["item"] = item.pk
     res["answers"][0]["question"] = question.pk
