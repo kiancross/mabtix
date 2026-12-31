@@ -35,6 +35,22 @@ from pretix.base.models import Event, Order, Organizer
 from pretix.plugins.banktransfer.payment import BankTransfer
 
 
+def save_bank_details(provider, **details):
+    for name, value in details.items():
+        provider.settings.set(f'bank_details_{name}', value)
+
+
+def save_sepa_details(provider):
+    save_bank_details(
+        provider, sepa_name='Party GmbH', sepa_iban='DE27520521540534534466', sepa_bic='HELADEF1MEG',
+        sepa_bank='Sparkasse'
+    )
+
+
+def save_extra_text(provider, text):
+    provider.settings.set('bank_details', LazyI18nString({'en': text}))
+
+
 @pytest.fixture
 def event():
     organizer = Organizer.objects.create(name='Dummy', slug='dummy', plugins='pretix.plugins.banktransfer')
@@ -65,22 +81,6 @@ def payment(event):
     return order.payments.create(provider='banktransfer', amount=Decimal('23.00'), state='created')
 
 
-def save_bank_details(provider, **details):
-    for name, value in details.items():
-        provider.settings.set(f'bank_details_{name}', value)
-
-
-def save_sepa_details(provider):
-    save_bank_details(
-        provider, sepa_name='Party GmbH', sepa_iban='DE27520521540534534466', sepa_bic='HELADEF1MEG',
-        sepa_bank='Sparkasse'
-    )
-
-
-def save_extra_text(provider, text):
-    provider.settings.set('bank_details', LazyI18nString({'en': text}))
-
-
 def render_checkout(provider, payment):
     return provider.payment_form_render(RequestFactory().get('/'), order=payment.order)
 
@@ -97,6 +97,13 @@ def render_all(provider, payment):
     return [render_checkout(provider, payment), render_order_page(provider, payment), render_email(provider, payment)]
 
 
+def labels_and_values_in(description_list):
+    return {
+        label.text.strip(): label.find_next_sibling('dd').text.strip()
+        for label in description_list.select('dt')
+    }
+
+
 def main_details_in(html):
     return labels_and_values_in(BeautifulSoup(html, 'lxml').select_one(':not(details) > dl'))
 
@@ -105,13 +112,6 @@ def international_details_in(html):
     section = BeautifulSoup(html, 'lxml').select_one('details')
     assert section.select_one('summary').text.strip() == 'Paying from outside the UK?'
     return labels_and_values_in(section.select_one('dl'))
-
-
-def labels_and_values_in(description_list):
-    return {
-        label.text.strip(): label.find_next_sibling('dd').text.strip()
-        for label in description_list.select('dt')
-    }
 
 
 @pytest.mark.django_db
