@@ -26,9 +26,8 @@ from datetime import timedelta
 import requests
 from django.dispatch import receiver
 from django.utils.timezone import now
-from django.utils.translation import gettext_lazy as _, gettext_noop
+from django.utils.translation import gettext_lazy as _
 from django_scopes import scopes_disabled
-from i18nfield.strings import LazyI18nString
 
 from pretix import __version__
 from pretix.base.models import Event
@@ -111,15 +110,7 @@ def send_update_notification_email():
     mail(
         gs.settings.update_check_email,
         _('pretix update available'),
-        LazyI18nString.from_gettext(
-            gettext_noop(
-                'Hi!\n\nAn update is available for pretix or for one of the plugins you installed in your '
-                'pretix installation. Please click on the following link for more information:\n\n {url} \n\n'
-                'You can always find information on the latest updates on the pretix.eu blog:\n\n'
-                'https://pretix.eu/about/en/blog/'
-                '\n\nBest,\n\nyour pretix developers'
-            )
-        ),
+        'pretixbase/email/update_available.html',
         {
             'url': mainreverse_absolute('control:global.update')
         },

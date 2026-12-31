@@ -292,8 +292,7 @@ def read_plain_text_from_html(body_html):
     for br in message.find_all('br'):
         br.replace_with('\n')
 
-    # Leave out ".link", because it repeats the URL of the button.
-    for element in message.select('p:not(.link), ul, .facts, .button, .code'):
+    for element in message.select('p, ul, .facts, .button, .code'):
         classes = element.get('class', [])
 
         if element.name == 'p':

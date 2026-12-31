@@ -21,19 +21,21 @@
 #
 import json
 import os
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 import pytest
 from django.core.files.base import ContentFile
 from django.utils.timezone import now
 from django_scopes import scope
+from freezegun import freeze_time
 
 from pretix.base.models import (
     CachedCombinedTicket, CachedTicket, Event, InvoiceAddress, Order,
-    OrderPayment, OrderPosition, Organizer, OutgoingMail, QuestionAnswer,
+    OrderPayment, OrderPosition, Organizer, OutgoingMail, QuestionAnswer, User,
 )
 from pretix.base.services.invoices import generate_invoice, invoice_pdf_task
+from pretix.base.services.shredder import export, shred
 from pretix.base.services.tickets import generate
 from pretix.base.shredder import (
     AttendeeInfoShredder, CachedTicketShredder, EmailAddressShredder,
@@ -594,3 +596,16 @@ def test_shred_log_fields_whitelist(event):
         "bool": "█",
         "int": 0,
     }
+
+
+@pytest.mark.django_db
+@freeze_time(datetime(2027, 1, 12, 14, 32, tzinfo=timezone.utc))
+def test_completed_email_uses_date_format_of_event(event, order):
+    event.settings.region = 'GB'
+    user = User.objects.create_user('staff@example.org', 'password')
+    file_id = export(event=event.pk, shredders=['order_emails'])
+
+    shred(event=event.pk, fileid=str(file_id), confirm_code=True, user=user.pk)
+
+    email = OutgoingMail.objects.get()
+    assert 'Start time: 12 January 2027, 14:32' in email.body_plain

@@ -17,5 +17,5 @@
     <p>{% trans "You can adjust or remove this export here:" %}</p>
     {% include "pretixbase/email/staff/button.html" with url=context.url label=_("Edit export") %}
     {% include "pretixbase/email/staff/thanks.html" %}
-    {% include "pretixbase/email/staff/link.html" with url=context.url %}
 {% endblock %}
+{% block link %}{% include "pretixbase/email/staff/link.html" with url=context.url %}{% endblock %}

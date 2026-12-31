@@ -829,6 +829,7 @@ The Example Team"""
 @pytest.mark.django_db
 @pytest.mark.parametrize('template', [
     'pretixbase/email/export_failed.html',
+    'pretixbase/email/update_available.html',
     'pretixcontrol/email/forgot.html',
     'pretixcontrol/email/invitation.html',
     'pretixcontrol/email/login_notice.html',
@@ -913,6 +914,7 @@ def test_failed_export_email_has_warning_unless_failure_is_soft(env, is_soft_fai
     ('pretixbase/email/cancel_confirm.html', ['event', 'amount', 'confirmation_code']),
     ('pretixbase/email/export_failed.html', ['event', 'reason']),
     ('pretixbase/email/shred_completed.html', ['organizer', 'event', 'start_time', 'shredders']),
+    ('pretixbase/email/update_available.html', []),
     ('pretixcontrol/email/confirmation_code.html', ['reason', 'code']),
     ('pretixcontrol/email/email_setup.html', ['code', 'address']),
     ('pretixcontrol/email/forgot.html', []),

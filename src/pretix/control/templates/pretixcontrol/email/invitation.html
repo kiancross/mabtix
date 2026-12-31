@@ -16,5 +16,5 @@
     {% include "pretixbase/email/staff/button.html" with url=context.url label=_("Accept invitation") %}
     <p>{% trans "If you don't want to join, you can safely ignore this email." %}</p>
     {% include "pretixbase/email/staff/thanks.html" %}
-    {% include "pretixbase/email/staff/link.html" with url=context.url %}
 {% endblock %}
+{% block link %}{% include "pretixbase/email/staff/link.html" with url=context.url %}{% endblock %}

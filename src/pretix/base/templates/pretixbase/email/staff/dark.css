@@ -24,15 +24,19 @@ ignores.
             color: #eeeeee !important;
         }
 
-        .message .link, .facts .fact-label, .footer, .footer a {
+        .facts .fact-label, .footer, .footer a {
             color: #b0b0b0 !important;
+        }
+
+        .footer .link, .footer .link a {
+            color: #909090 !important;
         }
 
         .code-panel {
             background-color: #2a2a2a !important;
         }
 
-        .facts, .facts td, .message .link {
+        .facts, .facts td {
             border-color: #444444 !important;
         }
 

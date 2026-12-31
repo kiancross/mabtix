@@ -194,15 +194,6 @@ wouldn't work, because Outlook on Windows ignores it.
     color: {{ color }};
 }
 
-.message .link {
-    margin-top: 24px;
-    padding-top: 16px;
-    border-top: 1px solid #e4e4e4;
-    font-size: 13px;
-    line-height: 20px;
-    color: #666666;
-}
-
 .footer {
     padding: 24px 24px 0;
     text-align: center;
@@ -217,4 +208,19 @@ wouldn't work, because Outlook on Windows ignores it.
 
 .footer a {
     color: #666666;
+}
+
+.footer .link {
+    margin: 40px 0 0;
+    font-size: 11px;
+    line-height: 16px;
+}
+
+.footer .link, .footer .link a {
+    color: #707070;
+}
+
+.footer .link a {
+    text-decoration: none;
+    word-break: break-all;
 }

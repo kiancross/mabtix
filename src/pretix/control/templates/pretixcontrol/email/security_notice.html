@@ -20,5 +20,5 @@
     <p>{% trans "You can review your account settings here:" %}</p>
     {% include "pretixbase/email/staff/button.html" with url=context.url label=_("Go to account settings") %}
     {% include "pretixbase/email/staff/thanks.html" %}
-    {% include "pretixbase/email/staff/link.html" with url=context.url %}
 {% endblock %}
+{% block link %}{% include "pretixbase/email/staff/link.html" with url=context.url %}{% endblock %}
