@@ -3,6 +3,7 @@
 {% load commadecimal %}
 {% load dotdecimal %}
 {% load ibanformat %}
+{% load sortcodeformat %}
 {% load money %}
 {% load unidecode %}
 {% load rich_text %}
@@ -25,8 +26,13 @@
                 <dt>{% trans "IBAN" %}:</dt><dd>{{ settings.bank_details_sepa_iban|ibanformat }}</dd>
                 <dt>{% trans "BIC" %}:</dt><dd>{{ settings.bank_details_sepa_bic }}</dd>
                 <dt>{% trans "Bank" %}:</dt><dd>{{ settings.bank_details_sepa_bank }}</dd>
+            {% elif settings.bank_details_type == "uk" %}
+                <dt>{% trans "Account name" %}:</dt><dd>{{ settings.bank_details_uk_name }}</dd>
+                <dt>{% trans "Sort code" %}:</dt><dd>{{ settings.bank_details_uk_sort_code|sortcodeformat }}</dd>
+                <dt>{% trans "Account number" %}:</dt><dd>{{ settings.bank_details_uk_account_number }}</dd>
             {% endif %}
         </dl>
+        {% include "pretixplugins/banktransfer/uk_international.html" %}
         {% if details %}
             {{ details | rich_text }}
         {% endif %}

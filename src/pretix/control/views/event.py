@@ -1638,7 +1638,9 @@ class QuickSetupView(EventPermissionRequiredMixin, FormView):
                 plugins_active.append('pretix.plugins.banktransfer')
             self.request.event.settings.payment_banktransfer__enabled = True
             for f in ('bank_details', 'bank_details_type', 'bank_details_sepa_name', 'bank_details_sepa_iban',
-                      'bank_details_sepa_bic', 'bank_details_sepa_bank'):
+                      'bank_details_sepa_bic', 'bank_details_sepa_bank', 'bank_details_uk_name',
+                      'bank_details_uk_sort_code', 'bank_details_uk_account_number', 'bank_details_uk_iban',
+                      'bank_details_uk_bic', 'bank_details_uk_bank', 'bank_details_uk_bank_address'):
                 self.request.event.settings.set(
                     'payment_banktransfer_%s' % f,
                     form.cleaned_data['payment_banktransfer_%s' % f]
