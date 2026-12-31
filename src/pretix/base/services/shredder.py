@@ -175,7 +175,7 @@ def shred(self, event: Event, fileid: str, confirm_code: str, user: int=None, lo
             mail(
                 user.email,
                 gettext('Data shredding completed for %(event)s') % {'event': event_name},
-                'pretixbase/email/shred_completed.txt',
+                'pretixbase/email/shred_completed.html',
                 {
                     'instance': settings.PRETIX_INSTANCE_NAME,
                     'user': user,

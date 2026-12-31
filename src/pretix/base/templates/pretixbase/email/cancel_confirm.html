@@ -1,0 +1,18 @@
+{% extends "pretixbase/email/staff/layout.html" %}
+{% load i18n %}
+{% block message %}
+    <p>{% trans "You requested to cancel an event that involves a large bulk refund:" %}</p>
+    <table class="facts" width="100%" cellpadding="0" cellspacing="0" border="0">
+        {% include "pretixbase/email/staff/fact.html" with label=_("Event") value=context.event %}
+        {% include "pretixbase/email/staff/fact.html" with label=_("Estimated refund") value=context.amount %}
+    </table>
+    <div class="gap">&nbsp;</div>
+    <p>{% trans "To confirm, paste the following code into the cancellation form:" %}</p>
+    {% include "pretixbase/email/staff/code.html" with code=context.confirmation_code %}
+    <p>
+        {% blocktrans trimmed with instance=site %}
+            Don't share this code with anyone. The {{ instance }} team will never ask you for it.
+        {% endblocktrans %}
+    </p>
+    {% include "pretixbase/email/staff/thanks.html" %}
+{% endblock %}

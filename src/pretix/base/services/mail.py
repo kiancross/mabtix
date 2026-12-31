@@ -66,7 +66,9 @@ from django_scopes import scopes_disabled
 from i18nfield.strings import LazyI18nString
 from text_unidecode import unidecode
 
-from pretix.base.email import ClassicMailRenderer
+from pretix.base.email import (
+    ClassicMailRenderer, StaffMailRenderer, read_plain_text_from_html,
+)
 from pretix.base.i18n import language
 from pretix.base.models import (
     CachedFile, Customer, Event, Invoice, InvoiceAddress, Order, OrderPosition,
@@ -167,6 +169,8 @@ def mail(email: Union[str, Sequence[str]], subject: Union[str, FormattedString],
     :param template: The filename of a template to be used. It will be rendered with the locale given in the locale
         argument and the context given in the next argument. Alternatively, you can pass a LazyI18nString and
         ``context`` will be used as the argument to a ``pretix.helpers.format.format_map(template, context)`` call on the template.
+        An email to staff can use an ``.html`` file that extends ``pretixbase/email/staff/layout.html``. Its
+        plain text is then made from the HTML.
 
     :param context: The context for rendering the template (see ``template`` parameter)
 
@@ -261,7 +265,16 @@ def mail(email: Union[str, Sequence[str]], subject: Union[str, FormattedString],
             _autoextend_context(context, order)
 
         # Build raw content
-        content_plain = render_mail(template, context, placeholder_mode=None)
+        is_html_template = isinstance(template, str) and template.endswith('.html')
+        if is_html_template:
+            content_html = StaffMailRenderer(template).render(
+                plain_body='', plain_signature='', subject=subject, order=None, position=None, context=context
+            )
+            # The values are already in the text, so a "{" in the text doesn't start a placeholder.
+            content_plain = FormattedString(read_plain_text_from_html(content_html))
+        else:
+            content_plain = render_mail(template, context, placeholder_mode=None)
+
         if settings_holder:
             signature = str(settings_holder.settings.get('mail_text_signature'))
         else:
@@ -290,11 +303,15 @@ def mail(email: Union[str, Sequence[str]], subject: Union[str, FormattedString],
         # Build HTML body
         if plain_text_only:
             body_html = None
+        elif is_html_template:
+            body_html = content_html
         else:
             if event:
                 renderer = event.get_html_mail_renderer()
-            else:
+            elif organizer:
                 renderer = ClassicMailRenderer(None, organizer)
+            else:
+                renderer = StaffMailRenderer()
 
             try:
                 if 'context' in inspect.signature(renderer.render).parameters:

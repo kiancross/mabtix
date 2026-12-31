@@ -1034,7 +1034,7 @@ class TeamMemberView(OrganizerDetailViewMixin, OrganizerPermissionRequiredMixin,
             gettext('You\'ve been invited to join %(organizer)s') % {
                 'organizer': self.request.organizer.name,
             },
-            'pretixcontrol/email/invitation.txt',
+            'pretixcontrol/email/invitation.html',
             {
                 'instance': settings.PRETIX_INSTANCE_NAME,
                 'user': self,

@@ -1,0 +1,15 @@
+{% extends "pretixbase/email/staff/layout.html" %}
+{% load i18n %}
+{% block message %}
+    <p>{% trans "Hello," %}</p>
+    <p>{% trans "The following data shredding job has been completed:" %}</p>
+    <table class="facts" width="100%" cellpadding="0" cellspacing="0" border="0">
+        {% include "pretixbase/email/staff/fact.html" with label=_("Organizer") value=context.organizer %}
+        {% include "pretixbase/email/staff/fact.html" with label=_("Event") value=context.event %}
+        {% include "pretixbase/email/staff/fact.html" with label=_("Data selection") value=context.shredders %}
+        {% include "pretixbase/email/staff/fact.html" with label=_("Start time") value=context.start_time %}
+    </table>
+    <div class="gap">&nbsp;</div>
+    <p>{% trans "Any data added to the event after the start time may not have been deleted." %}</p>
+    {% include "pretixbase/email/staff/thanks.html" %}
+{% endblock %}

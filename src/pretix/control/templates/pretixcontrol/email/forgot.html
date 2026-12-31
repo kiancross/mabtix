@@ -1,0 +1,15 @@
+{% extends "pretixbase/email/staff/layout.html" %}
+{% load i18n %}
+{% block message %}
+    <p>{% trans "Hello," %}</p>
+    <p>
+        {% blocktrans trimmed with instance=site %}
+            We received a request to reset the password for your {{ instance }} account. To choose a new
+            password, follow the link below.
+        {% endblocktrans %}
+    </p>
+    {% include "pretixbase/email/staff/button.html" with url=context.url label=_("Choose a new password") %}
+    <p>{% trans "If you didn't request this, you can safely ignore this email — your password won't change." %}</p>
+    {% include "pretixbase/email/staff/thanks.html" %}
+    {% include "pretixbase/email/staff/link.html" with url=context.url %}
+{% endblock %}

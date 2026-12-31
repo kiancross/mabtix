@@ -379,7 +379,7 @@ def cancel_event(self, event: Event, subevent: int, auto_refund: bool,
         mail(
             user.email,
             subject=gettext('Confirm event cancellation and bulk refund'),
-            template='pretixbase/email/cancel_confirm.txt',
+            template='pretixbase/email/cancel_confirm.html',
             context={
                 "event": str(event),
                 "amount": money_filter(refund_total, event.currency),

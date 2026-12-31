@@ -1,0 +1,47 @@
+:root {
+    color-scheme: light dark;
+    supported-color-schemes: light dark;
+}
+
+{% comment %}
+Outlook makes its own dark version of an email, by changing every colour that it finds.
+If it found the colours below, it would lighten them, and the text would be hard to
+read. To prevent that, the colours are inside an "@supports" block, which Outlook
+ignores.
+{% endcomment %}
+@supports (color-scheme: dark) {
+    @media (prefers-color-scheme: dark) {
+        .page {
+            background-color: #141414 !important;
+        }
+
+        .card {
+            border-color: #444444 !important;
+            background-color: #1f1f1f !important;
+        }
+
+        .card, .card a, h1 {
+            color: #eeeeee !important;
+        }
+
+        .message .link, .facts .fact-label, .footer, .footer a {
+            color: #b0b0b0 !important;
+        }
+
+        .code-panel {
+            background-color: #2a2a2a !important;
+        }
+
+        .facts, .facts td, .message .link {
+            border-color: #444444 !important;
+        }
+
+        .card .button-cell a {
+            color: #ffffff !important;
+        }
+
+        .secondary .button-cell {
+            background-color: #1f1f1f !important;
+        }
+    }
+}

@@ -341,9 +341,9 @@ def _run_scheduled_export(schedule, context: Union[Event, Organizer], exporter, 
                 mail(
                     email=schedule.owner.email,
                     subject=gettext('Scheduled export failed'),
-                    template='pretixbase/email/export_failed.txt',
+                    template='pretixbase/email/export_failed.html',
                     context={
-                        'configuration_url': config_url,
+                        'url': config_url,
                         'reason': msg,
                         'soft': soft,
                         'instance': settings.PRETIX_INSTANCE_NAME,

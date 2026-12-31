@@ -23,13 +23,16 @@ from datetime import timedelta
 from decimal import Decimal
 
 import pytest
+from bs4 import BeautifulSoup
 from django.core import mail as djmail
 from django.utils.timezone import now
 from django_scopes import scope
 
 from pretix.base.models import (
-    Event, Item, Order, OrderPosition, Organizer, User,
+    Event, Item, Order, OrderPosition, Organizer, OutgoingMail, User,
 )
+from pretix.base.notifications import Notification
+from pretix.base.services.notifications import send_notification_mail
 
 
 @pytest.fixture
@@ -171,4 +174,47 @@ def test_notification_ignore_insufficient_organizer_permissions(event, team, use
         event.organizer.log_action('pretix.organizer.changed', {})
     assert len(djmail.outbox) == 0
 
-# TODO: Test email content
+
+@pytest.mark.django_db
+def test_notification_email_content(event, order, user, django_capture_on_commit_callbacks):
+    user.notification_settings.create(
+        method='mail', event=event, action_type='pretix.event.order.paid', enabled=True
+    )
+    with django_capture_on_commit_callbacks(execute=True):
+        order.log_action('pretix.event.order.paid', {})
+
+    html = OutgoingMail.objects.get().body_html
+    assert 'Order FOO has been marked as paid.' in html
+    assert '/control/event/dummy/dummy/orders/FOO/' in html
+    assert '/control/settings/notifications/' in html
+    assert f'/control/settings/notifications/off/{user.pk}/{user.notifications_token}/' in html
+
+
+@pytest.mark.django_db
+def test_notification_email_keeps_phone_and_dark_styles_apart(event, user):
+    send_notification_mail(Notification(event=event, title='Title'), user)
+
+    # An email program can drop a whole block that has a rule it doesn't support.
+    html = OutgoingMail.objects.get().body_html
+    phone_styles, dark_styles = BeautifulSoup(html, 'html.parser').find_all('style')
+    assert '@media (max-width: 599px)' in phone_styles.text
+    assert '@supports' not in phone_styles.text
+    assert '@media (prefers-color-scheme: dark)' in dark_styles.text
+
+
+@pytest.mark.django_db
+def test_notification_email_escapes_values(event, user):
+    notification = Notification(
+        event=event, title='<b>title</b>', detail='<b>detail</b>', url='https://example.org/title'
+    )
+    notification.add_attribute('<b>label</b>', '<b>value</b>')
+    notification.add_action('<b>action</b>', 'https://example.org/action')
+
+    send_notification_mail(notification, user)
+
+    html = OutgoingMail.objects.get().body_html
+    for value in ('title', 'detail', 'label', 'value', 'action'):
+        assert f'&lt;b&gt;{value}&lt;/b&gt;' in html
+    assert '<b>' not in html
+    assert 'href="https://example.org/title"' in html
+    assert 'href="https://example.org/action"' in html

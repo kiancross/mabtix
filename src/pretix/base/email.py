@@ -28,6 +28,7 @@ from typing import TypeVar
 
 import bleach
 import css_inline
+from bs4 import BeautifulSoup
 from django.conf import settings
 from django.core.mail.backends.smtp import EmailBackend
 from django.db.models import Count
@@ -164,6 +165,7 @@ class TemplateBasedMailRenderer(BaseHTMLMailRenderer):
             'site': settings.PRETIX_INSTANCE_NAME,
             'site_url': settings.SITE_URL,
             'body': body_md,
+            'context': context,
             'subject': str(subject),
             'color': settings.PRETIX_PRIMARY_COLOR,
             'rtl': get_language() in settings.LANGUAGES_RTL or get_language().split('-')[0] in settings.LANGUAGES_RTL,
@@ -231,6 +233,81 @@ class UnembellishedMailRenderer(TemplateBasedMailRenderer):
     identifier = 'simple_logo'
     thumbnail_filename = 'pretixbase/email/thumb_simple_logo.png'
     template_name = 'pretixbase/email/simple_logo.html'
+
+
+class StaffMailRenderer(TemplateBasedMailRenderer):
+    """
+    Renders emails to staff, such as a password reset. An event can't choose this renderer,
+    because it isn't in ``base_renderers``.
+    """
+    template_name = 'pretixbase/email/staff/layout.html'
+
+    def __init__(self, template_name=None):
+        super().__init__(event=None)
+
+        if template_name:
+            self.template_name = template_name
+
+
+def format_paragraph_as_text(paragraph):
+    # The lines are indented, as they are in the template.
+    lines = paragraph.get_text().strip().splitlines()
+    return '\n'.join(line.strip() for line in lines)
+
+
+def format_list_as_text(ul):
+    return '\n'.join(f'- {item.get_text()}' for item in ul.find_all('li'))
+
+
+def format_facts_as_text(table):
+    lines = []
+
+    for row in table.find_all('tr'):
+        label, value = row.find_all('td')
+        lines.append(f'- {label.get_text()}: {value.get_text()}')
+
+    return '\n'.join(lines)
+
+
+def format_button_as_text(button):
+    link = button.a
+    return f'{link.get_text()}: {link["href"]}'
+
+
+def format_code_as_text(code):
+    return f'    {code.get_text()}'
+
+
+def read_plain_text_from_html(body_html):
+    """
+    Returns the plain text of an email that extends ``pretixbase/email/staff/layout.html``.
+
+    It includes paragraphs, lists, and the parts in ``staff/fact.html``, ``staff/button.html``,
+    and ``staff/code.html``. Any other element needs a case here.
+    """
+    message = BeautifulSoup(body_html, 'html.parser').select_one('.message')
+    blocks = []
+
+    # "get_text" ignores "<br>".
+    for br in message.find_all('br'):
+        br.replace_with('\n')
+
+    # Leave out ".link", because it repeats the URL of the button.
+    for element in message.select('p:not(.link), ul, .facts, .button, .code'):
+        classes = element.get('class', [])
+
+        if element.name == 'p':
+            blocks.append(format_paragraph_as_text(element))
+        elif element.name == 'ul':
+            blocks.append(format_list_as_text(element))
+        elif 'facts' in classes:
+            blocks.append(format_facts_as_text(element))
+        elif 'button' in classes:
+            blocks.append(format_button_as_text(element))
+        else:
+            blocks.append(format_code_as_text(element))
+
+    return '\n\n'.join(blocks)
 
 
 @receiver(register_html_mail_renderers, dispatch_uid="pretixbase_email_renderers")
