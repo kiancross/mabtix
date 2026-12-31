@@ -1624,6 +1624,15 @@ class EventIcalDownloadTest(EventTestMixin, SoupTest):
         self.event.settings.timezone = 'UTC'
         self.event.save()
 
+    def test_event_page_links_to_calendar_file(self):
+        response = self.client.get('/%s/%s/' % (self.orga.slug, self.event.slug))
+        self.assertIn('Add to Calendar', response.content.decode())
+
+    def test_event_page_does_not_link_to_calendar_file_if_turned_off(self):
+        self.event.settings.show_add_to_calendar_link = False
+        response = self.client.get('/%s/%s/' % (self.orga.slug, self.event.slug))
+        self.assertNotIn('Add to Calendar', response.content.decode())
+
     def test_response_type(self):
         ical = self.client.get('/%s/%s/ical/' % (self.orga.slug, self.event.slug))
         self.assertEqual(ical['Content-Type'], 'text/calendar')

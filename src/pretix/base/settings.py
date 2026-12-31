@@ -1586,6 +1586,16 @@ DEFAULTS = {
             **country_choice_kwargs()
         ),
     },
+    'show_add_to_calendar_link': {
+        'default': 'True',
+        'type': bool,
+        'serializer_class': serializers.BooleanField,
+        'form_class': forms.BooleanField,
+        'form_kwargs': dict(
+            label=_("Show calendar link on event page"),
+            help_text=_("The link lets customers add the event to their own calendar."),
+        )
+    },
     'show_dates_on_frontpage': {
         'default': 'True',
         'type': bool,

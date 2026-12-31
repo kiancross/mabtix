@@ -735,6 +735,7 @@ class EventSettingsSerializer(SettingsSerializer):
         'show_dates_on_frontpage',
         'show_date_to',
         'show_times',
+        'show_add_to_calendar_link',
         'show_items_outside_presale_period',
         'display_net_prices',
         'hide_prices_from_attendees',
