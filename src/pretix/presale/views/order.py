@@ -451,7 +451,10 @@ class OrderPaymentStart(EventViewMixin, OrderDetailMixin, TemplateView):
 
     @cached_property
     def form(self):
-        if 'total' in inspect.signature(self.payment.payment_provider.payment_form_render).parameters:
+        parameters = inspect.signature(self.payment.payment_provider.payment_form_render).parameters
+        if 'order' in parameters:
+            return self.payment.payment_provider.payment_form_render(self.request, self.payment.amount, order=self.order)
+        elif 'total' in parameters:
             return self.payment.payment_provider.payment_form_render(self.request, self.payment.amount)
         else:
             return self.payment.payment_provider.payment_form_render(self.request)

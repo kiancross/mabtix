@@ -3,13 +3,12 @@
 {% load sortcodeformat %}
 {% load rich_text %}
 
-{% if details or code %}
+{% if order %}
     <p>{% blocktrans trimmed %}
         After completing your purchase, we will ask you to transfer the money to the following
         bank account, using a personal reference code:
     {% endblocktrans %}</p>
 
-    {% if not code %}<div class="user-select-none" data-toggle="tooltip" title="{% trans "Please do not yet start a payment. We'll assign you a personal reference code after you completed the order." %}">{% endif %}
     <dl class="dl-horizontal">
         {% if code %}
             <dt>{% trans "Reference code (important):" %} </dt><dd><strong>{{ code }}</strong></dd>
@@ -28,24 +27,14 @@
     {% include "pretixplugins/banktransfer/uk_international.html" %}
 
     {{ details | rich_text }}
-    {% if not code %}</div>{% endif %}
 
-    {% if not code and order %}
+    {% if not code %}
         <p>
             <strong>
                 {% trans "We will assign you a personal reference code in the next step." %}
             </strong>
         </p>
-    {% elif not code %}
-        <p>
-            <strong>
-                {% trans "We will assign you a personal reference code to use after you completed the order." %}
-            </strong>
-        </p>
     {% endif %}
 {% else %}
-    <p>{% blocktrans trimmed %}
-        After completing your purchase, we will ask you to transfer the money to our bank account, using a personal
-        reference code.
-    {% endblocktrans %}</p>
+    <p>{% trans "You will see the bank details after you place your order." %}</p>
 {% endif %}
