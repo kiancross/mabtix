@@ -1464,6 +1464,7 @@ def expire_orders(sender, **kwargs):
 def send_expiry_warnings(sender, **kwargs):
     today = now()
     hours = None
+    event = None
     settings = None
     event_id = None
 
@@ -1472,7 +1473,18 @@ def send_expiry_warnings(sender, **kwargs):
             datetime__lte=now() - timedelta(hours=2), require_approval=False
     ).only('pk', 'event_id', 'expires').order_by('event_id'):
 
-        lp = o.payments.last()
+        if event_id != o.event_id:
+            event = o.event
+            settings = event.settings
+            hours = cache.get_or_set('{}:{}:setting_mail_hours_order_expire_warning'.format('event', o.event_id),
+                                     default=lambda: settings.get('mail_hours_order_expire_warning', as_type=int),
+                                     timeout=3600)
+            event_id = o.event_id
+
+        # Share the event between its orders, so that it and its payment providers are loaded only once.
+        o.event = event
+
+        lp = o.last_customer_payment
         if (
                 lp and
                 lp.state in [OrderPayment.PAYMENT_STATE_CREATED, OrderPayment.PAYMENT_STATE_PENDING] and
@@ -1480,13 +1492,6 @@ def send_expiry_warnings(sender, **kwargs):
                 lp.payment_provider.prevent_reminder_mail(o, lp)
         ):
             continue
-
-        if event_id != o.event_id:
-            settings = o.event.settings
-            hours = cache.get_or_set('{}:{}:setting_mail_hours_order_expire_warning'.format('event', o.event_id),
-                                     default=lambda: settings.get('mail_hours_order_expire_warning', as_type=int),
-                                     timeout=3600)
-            event_id = o.event_id
 
         if hours and ((o.expires - today).total_seconds() / 3600) <= hours:
             with transaction.atomic():
@@ -2919,7 +2924,7 @@ class OrderChangeManager:
 
     @cached_property
     def open_payment(self):
-        lp = self.order.payments.last()
+        lp = self.order.last_customer_payment
         if lp and lp.state not in (OrderPayment.PAYMENT_STATE_CONFIRMED,
                                    OrderPayment.PAYMENT_STATE_REFUNDED):
             return lp
@@ -3235,7 +3240,7 @@ class OrderChangeManager:
                                                          'order': self.split_order.pk})
 
     def _get_payment_provider(self):
-        lp = self.order.payments.last()
+        lp = self.order.last_customer_payment
         if not lp:
             return None
         pprov = lp.payment_provider
@@ -3471,9 +3476,9 @@ def change_payment_provider(order: Order, payment_provider, amount=None, new_pay
 
     open_payment = None
     if new_payment:
-        lp = order.payments.select_for_update(of=OF_SELF).exclude(pk=new_payment.pk).last()
+        lp = order.customer_payments.select_for_update(of=OF_SELF).exclude(pk=new_payment.pk).last()
     else:
-        lp = order.payments.select_for_update(of=OF_SELF).last()
+        lp = order.customer_payments.select_for_update(of=OF_SELF).last()
 
     if lp and lp.state in (OrderPayment.PAYMENT_STATE_PENDING, OrderPayment.PAYMENT_STATE_CREATED):
         open_payment = lp

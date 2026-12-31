@@ -146,6 +146,8 @@ The provider class
 
    .. autoattribute:: is_meta
 
+   .. autoattribute:: is_internal
+
    .. autoattribute:: execute_payment_needs_user
 
    .. autoattribute:: multi_use_supported

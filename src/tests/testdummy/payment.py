@@ -41,6 +41,12 @@ class DummyPaymentProvider(BasePaymentProvider):
         pass
 
 
+class DummyInternalPaymentProvider(BasePaymentProvider):
+    identifier = 'testdummy_internal'
+    verbose_name = 'Test dummy'
+    is_internal = True
+
+
 class DummyFullRefundablePaymentProvider(BasePaymentProvider):
     identifier = 'testdummy_fullrefund'
     verbose_name = 'Test dummy'

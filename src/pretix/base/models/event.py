@@ -1250,6 +1250,13 @@ class Event(EventMixin, LoggedModel):
             ))
         return self._cached_payment_providers
 
+    @property
+    def internal_payment_provider_identifiers(self) -> list:
+        return [
+            identifier for identifier, provider in self.get_payment_providers(cached=True).items()
+            if provider.is_internal
+        ]
+
     def get_html_mail_renderer(self):
         """
         Returns the currently selected HTML email renderer

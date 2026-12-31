@@ -316,7 +316,7 @@ class OrderDetails(EventViewMixin, OrderDetailMixin, CartMixin, TicketPageMixin,
         ctx['invoices'] = list(self.order.invoices.all())
         ctx['can_generate_invoice'] = can_generate_invoice(self.request.event, self.order, ignore_payments=True)
         if ctx['can_generate_invoice']:
-            if not self.order.payments.exclude(
+            if not self.order.customer_payments.exclude(
                 state__in=[OrderPayment.PAYMENT_STATE_CANCELED, OrderPayment.PAYMENT_STATE_FAILED]
             ).exists() and self.order.status == Order.STATUS_PENDING:
                 ctx['generate_invoice_requires'] = 'payment'
@@ -334,7 +334,7 @@ class OrderDetails(EventViewMixin, OrderDetailMixin, CartMixin, TicketPageMixin,
             ctx['pending_sum'] = self.order.pending_sum
             ctx['payment_sum_neg'] = ctx['pending_sum'] - self.order.total
 
-            lp = self.order.payments.last()
+            lp = self.order.last_customer_payment
             ctx['can_pay'] = False
 
             for provider in self.request.event.get_payment_providers().values():
@@ -368,7 +368,7 @@ class OrderDetails(EventViewMixin, OrderDetailMixin, CartMixin, TicketPageMixin,
         ctx['refunds'] = self.order.refunds.filter(
             state__in=(OrderRefund.REFUND_STATE_DONE, OrderRefund.REFUND_STATE_TRANSIT, OrderRefund.REFUND_STATE_CREATED)
         ).exclude(
-            provider__in=('offsetting', 'reseller', 'boxoffice', 'manual')
+            provider__in=('offsetting', 'reseller', 'boxoffice', 'manual', *self.request.event.internal_payment_provider_identifiers)
         )
         ctx['user_change_allowed'] = self.order.user_change_allowed
         ctx['user_cancel_allowed'] = self.order.user_cancel_allowed
@@ -648,7 +648,7 @@ class OrderPayChangeMethod(EventViewMixin, OrderDetailMixin, TemplateView):
 
     @cached_property
     def open_payment(self):
-        lp = self.order.payments.last()
+        lp = self.order.last_customer_payment
         if lp and lp.state not in (OrderPayment.PAYMENT_STATE_CONFIRMED, OrderPayment.PAYMENT_STATE_REFUNDED):
             return lp
         return None
@@ -781,7 +781,7 @@ def can_generate_invoice(event, order, ignore_payments=False):
     )
     if not ignore_payments:
         v = v and not (
-            not order.payments.exclude(
+            not order.customer_payments.exclude(
                 state__in=[OrderPayment.PAYMENT_STATE_CANCELED, OrderPayment.PAYMENT_STATE_FAILED]
             ).exists() and order.status == Order.STATUS_PENDING
         )

@@ -193,6 +193,16 @@ class BasePaymentProvider:
         return False
 
     @property
+    def is_internal(self) -> bool:
+        """
+        Returns whether this payment provider records payments that the customer did not make. The order page does not
+        list refunds of such payments, and pretix ignores the payments when it looks for a payment that the customer
+        made, such as the last one.
+        By default, this returns ``False``.
+        """
+        return False
+
+    @property
     def priority(self) -> int:
         """
         Returns a priority that is used for sorting payment providers. Higher priority means higher up in the list.

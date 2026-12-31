@@ -480,6 +480,14 @@ class Order(LoggedModel):
             return None
 
     @property
+    def customer_payments(self):
+        return self.payments.exclude(provider__in=self.event.internal_payment_provider_identifiers)
+
+    @property
+    def last_customer_payment(self):
+        return self.customer_payments.last()
+
+    @property
     @scopes_disabled()
     def payment_refund_sum(self):
         payment_sum = self.payments.filter(

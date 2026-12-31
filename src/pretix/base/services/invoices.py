@@ -84,7 +84,7 @@ def build_invoice(invoice: Invoice) -> Invoice:
     if invoice.locale == '__user__':
         invoice.locale = invoice.order.locale or invoice.event.settings.locale
 
-    lp = invoice.order.payments.last()
+    lp = invoice.order.last_customer_payment
 
     min_period_start = None
     max_period_end = None
