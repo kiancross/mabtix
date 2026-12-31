@@ -81,7 +81,7 @@ def payment(event):
     return order.payments.create(provider='banktransfer', amount=Decimal('23.00'), state='created')
 
 
-def render_checkout(provider, payment):
+def render_payment_form(provider, payment):
     return provider.payment_form_render(RequestFactory().get('/'), order=payment.order)
 
 
@@ -94,7 +94,7 @@ def render_email(provider, payment):
 
 
 def render_all(provider, payment):
-    return [render_checkout(provider, payment), render_order_page(provider, payment), render_email(provider, payment)]
+    return [render_payment_form(provider, payment), render_order_page(provider, payment), render_email(provider, payment)]
 
 
 def labels_and_values_in(description_list):
@@ -115,8 +115,34 @@ def international_details_in(html):
 
 
 @pytest.mark.django_db
-def test_checkout(provider, payment):
-    assert main_details_in(render_checkout(provider, payment)) == {
+@pytest.mark.parametrize('account_type', ['uk', 'sepa', 'other'])
+def test_no_bank_details_before_ordering(provider, account_type):
+    save_bank_details(provider, type=account_type)
+    save_sepa_details(provider)
+    save_extra_text(provider, 'Thank you')
+    request = RequestFactory().get('/')
+
+    for html in (provider.payment_form_render(request), provider.checkout_confirm_render(request)):
+        page_text = BeautifulSoup(html, 'lxml').text.strip()
+        assert page_text == _('You will see the bank details after you place your order.')
+
+
+@pytest.mark.django_db
+def test_paying_for_existing_order(client, provider, payment, event):
+    provider.settings.set('_enabled', True)
+    event.live = True
+    event.save()
+    order = payment.order
+
+    response = client.get(f'/dummy/dummy/order/{order.code}/{order.secret}/pay/{payment.pk}/')
+
+    assert response.status_code == 200
+    assert '01-23-45' in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_payment_form(provider, payment):
+    assert main_details_in(render_payment_form(provider, payment)) == {
         _('Reference code (important):'): 'DUMMY-FOO',
         _('Account name') + ':': 'Party Committee',
         _('Sort code') + ':': '01-23-45',
@@ -151,13 +177,13 @@ def test_email(provider, payment):
 def test_extra_text(provider, payment):
     save_extra_text(provider, 'Thank you')
 
-    assert 'Thank you' in render_checkout(provider, payment)
+    assert 'Thank you' in render_payment_form(provider, payment)
     assert 'Thank you' in render_order_page(provider, payment)
     assert render_email(provider, payment).endswith('**Account number:** 01234567  \nThank you')
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize('render_page', [render_checkout, render_order_page])
+@pytest.mark.parametrize('render_page', [render_payment_form, render_order_page])
 def test_international_details_on_pages(provider, payment, render_page):
     save_bank_details(provider, uk_iban='GB33BUKB20201555555555', uk_bic='BUKBGB22')
 
@@ -221,7 +247,7 @@ def test_no_international_details_without_both_iban_and_bic(provider, payment, s
 
 
 @pytest.mark.django_db
-def test_checkout_before_reference_is_known(provider, payment, event):
+def test_payment_form_before_reference_is_known(provider, payment, event):
     # The reference is the invoice number, but the order has no invoice until it is paid.
     provider.settings.set('include_invoice_number', True)
     provider.settings.set('invoice_immediately', True)
@@ -229,7 +255,7 @@ def test_checkout_before_reference_is_known(provider, payment, event):
     save_bank_details(provider, uk_iban='GB33BUKB20201555555555', uk_bic='BUKBGB22')
     save_extra_text(provider, 'Thank you')
 
-    html = render_checkout(provider, payment)
+    html = render_payment_form(provider, payment)
     assert main_details_in(html) == {
         _('Account name') + ':': 'Party Committee',
         _('Sort code') + ':': '01-23-45',
@@ -251,6 +277,24 @@ def test_no_uk_details_after_changing_account_type(provider, payment, other_type
     for text in render_all(provider, payment):
         assert 'Party Committee' not in text
         assert 'Paying from outside the UK?' not in text
+
+
+@pytest.mark.django_db
+def test_sepa_details_of_existing_order(provider, payment):
+    save_bank_details(provider, type='sepa')
+    save_sepa_details(provider)
+
+    for html in (render_payment_form(provider, payment), render_order_page(provider, payment)):
+        assert main_details_in(html)[_('IBAN') + ':'] == 'DE27 5205 2154 0534 5344 66'
+
+
+@pytest.mark.django_db
+def test_text_box_details_of_existing_order(provider, payment):
+    save_bank_details(provider, type='other')
+    save_extra_text(provider, 'Our account number is 7654321')
+
+    for html in (render_payment_form(provider, payment), render_order_page(provider, payment)):
+        assert 'Our account number is 7654321' in html
 
 
 @pytest.mark.django_db
