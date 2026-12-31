@@ -130,12 +130,14 @@ class EventsTest(SoupTest):
         doc = self.get_doc('/control/event/%s/%s/quickstart/' % (self.orga1.slug, self.event1.slug))
 
         sepa_button = doc.select_one('[name=payment_banktransfer_bank_details_type][value=sepa]')
-        sepa_iban = doc.select_one('[name=payment_banktransfer_bank_details_sepa_iban]')
-        assert sepa_iban['data-display-dependency'] == f'#{sepa_button["id"]}'
+        for name in ('name', 'iban', 'bic', 'bank'):
+            field = doc.select_one(f'[name=payment_banktransfer_bank_details_sepa_{name}]')
+            assert field['data-display-dependency'] == f'#{sepa_button["id"]}'
 
         uk_button = doc.select_one('[name=payment_banktransfer_bank_details_type][value=uk]')
-        uk_sort_code = doc.select_one('[name=payment_banktransfer_bank_details_uk_sort_code]')
-        assert uk_sort_code['data-display-dependency'] == f'#{uk_button["id"]}'
+        for name in ('name', 'sort_code', 'account_number', 'iban', 'bic', 'bank', 'bank_address'):
+            field = doc.select_one(f'[name=payment_banktransfer_bank_details_uk_{name}]')
+            assert field['data-display-dependency'] == f'#{uk_button["id"]}'
 
         other_button = doc.select_one('[name=payment_banktransfer_bank_details_type][value=other]')
         text_box = doc.select_one('[name=payment_banktransfer_bank_details_0]')
