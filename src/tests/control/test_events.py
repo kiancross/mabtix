@@ -134,7 +134,9 @@ class EventsTest(SoupTest):
             for field in fields:
                 assert doc.select_one(field['data-display-dependency'])['value'] == account_type
         text_box = doc.select_one('textarea[name^=payment_banktransfer_bank_details_]')
-        assert doc.select_one(text_box['data-required-if'].split(',')[0])['value'] == 'other'
+        account_type_button, enabled_checkbox = text_box['data-required-if'].split(',')
+        assert doc.select_one(account_type_button)['value'] == 'other'
+        assert doc.select_one(enabled_checkbox)['name'] == 'payment_banktransfer__enabled'
 
     def test_quick_setup_total_quota(self):
         doc = self.get_doc('/control/event/%s/%s/quickstart/' % (self.orga1.slug, self.event1.slug))
