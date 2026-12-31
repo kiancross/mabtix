@@ -72,6 +72,7 @@ def env():
 def test_discard(env, client):
     job = BankImportJob.objects.create(event=env[0], organizer=env[0].organizer)
     trans = BankTransaction.objects.create(event=env[0], import_job=job, payer='Foo',
+                                           iban='DE27520521540534534466', bic='HELADEF1MEG',
                                            state=BankTransaction.STATE_ERROR,
                                            amount=0, date='unknown')
     client.login(email='dummy@dummy.dummy', password='dummy')
@@ -82,6 +83,8 @@ def test_discard(env, client):
     trans.refresh_from_db()
     assert trans.state == BankTransaction.STATE_DISCARDED
     assert trans.payer == ''
+    assert trans.iban == ''
+    assert trans.bic == ''
 
 
 @pytest.mark.django_db

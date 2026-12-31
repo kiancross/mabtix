@@ -457,6 +457,8 @@ def test_payment_info_shredder(event, order):
         'reference': 'Verwendungszweck 1',
         'date': '2018-05-01',
         'payer': 'Hans',
+        'iban': 'DE27520521540534534466',
+        'bic': 'HELADEF1MEG',
         'trans_id': 12
     }), provider='banktransfer', amount=order.total, state=OrderPayment.PAYMENT_STATE_PENDING)
     order.save()
@@ -471,6 +473,8 @@ def test_payment_info_shredder(event, order):
         'reference': '█',
         'date': '2018-05-01',
         'payer': '█',
+        'iban': '█',
+        'bic': '█',
         'trans_id': 12
     }
 

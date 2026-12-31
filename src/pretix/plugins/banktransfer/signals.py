@@ -24,18 +24,26 @@ from django.template.loader import get_template
 from django.urls import resolve, reverse
 from django.utils.translation import gettext_lazy as _
 
-from pretix.base.signals import register_payment_providers
+from pretix.base.signals import (
+    register_data_shredders, register_payment_providers,
+)
 from pretix.control.signals import html_head, nav_event, nav_organizer
 
 from ...base.logentrytypes import (
     ClearDataShredderMixin, OrderLogEntryType, log_entry_types,
 )
 from .payment import BankTransfer
+from .shredder import BankTransferShredder
 
 
 @receiver(register_payment_providers, dispatch_uid="payment_banktransfer")
 def register_payment_provider(sender, **kwargs):
     return BankTransfer
+
+
+@receiver(register_data_shredders, dispatch_uid="shredders_banktransfer")
+def register_shredder(sender, **kwargs):
+    return BankTransferShredder
 
 
 @receiver(nav_event, dispatch_uid="payment_banktransfer_nav")

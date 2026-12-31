@@ -111,6 +111,8 @@ class BankTransaction(models.Model):
     def shred_private_data(self):
         self.payer = ""
         self.reference = ""
+        self.iban = ""
+        self.bic = ""
 
     class Meta:
         unique_together = ('event', 'organizer', 'checksum')
