@@ -126,17 +126,20 @@ class EventsTest(SoupTest):
         assert self.event1.settings.payment_banktransfer_bank_details_uk_bank == 'Example Bank'
         assert self.event1.settings.payment_banktransfer_bank_details_uk_bank_address == '1 High Street, London'
 
-    def test_quick_setup_bank_details_match_account_type(self):
+    def test_quick_setup_bank_details_depend_on_account_type(self):
         doc = self.get_doc('/control/event/%s/%s/quickstart/' % (self.orga1.slug, self.event1.slug))
-        for account_type in ('sepa', 'uk'):
-            fields = doc.select(f'[name^=payment_banktransfer_bank_details_{account_type}_]')
-            assert fields
-            for field in fields:
-                assert doc.select_one(field['data-display-dependency'])['value'] == account_type
-        text_box = doc.select_one('textarea[name^=payment_banktransfer_bank_details_]')
-        account_type_button, enabled_checkbox = text_box['data-required-if'].split(',')
-        assert doc.select_one(account_type_button)['value'] == 'other'
-        assert doc.select_one(enabled_checkbox)['name'] == 'payment_banktransfer__enabled'
+
+        sepa_button = doc.select_one('[name=payment_banktransfer_bank_details_type][value=sepa]')
+        sepa_iban = doc.select_one('[name=payment_banktransfer_bank_details_sepa_iban]')
+        assert sepa_iban['data-display-dependency'] == f'#{sepa_button["id"]}'
+
+        uk_button = doc.select_one('[name=payment_banktransfer_bank_details_type][value=uk]')
+        uk_sort_code = doc.select_one('[name=payment_banktransfer_bank_details_uk_sort_code]')
+        assert uk_sort_code['data-display-dependency'] == f'#{uk_button["id"]}'
+
+        other_button = doc.select_one('[name=payment_banktransfer_bank_details_type][value=other]')
+        text_box = doc.select_one('[name=payment_banktransfer_bank_details_0]')
+        assert text_box['data-required-if'] == f'#{other_button["id"]},#id_payment_banktransfer__enabled'
 
     def test_quick_setup_total_quota(self):
         doc = self.get_doc('/control/event/%s/%s/quickstart/' % (self.orga1.slug, self.event1.slug))

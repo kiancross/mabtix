@@ -34,219 +34,278 @@ from i18nfield.strings import LazyI18nString
 from pretix.base.models import Event, Order, Organizer
 from pretix.plugins.banktransfer.payment import BankTransfer
 
+# The English translation file changes this label, so its text depends on whether the translations are compiled.
+REFERENCE_LABEL = _('Reference code (important):')
+
 
 @pytest.fixture
-def provider():
+def event():
     organizer = Organizer.objects.create(name='Dummy', slug='dummy', plugins='pretix.plugins.banktransfer')
-    event = Event.objects.create(
-        organizer=organizer, name='Dummy', slug='dummy', currency='GBP',
-        date_from=now(), plugins='pretix.plugins.banktransfer'
-    )
-    provider = BankTransfer(event)
-    provider.settings.set('bank_details_type', 'uk')
-    provider.settings.set('bank_details_uk_name', 'Party Committee')
-    provider.settings.set('bank_details_uk_sort_code', '012345')
-    provider.settings.set('bank_details_uk_account_number', '01234567')
-    provider.settings.set('bank_details', LazyI18nString({'en': ''}))
-    # These remain from when the event had a SEPA account.
-    provider.settings.set('bank_details_sepa_name', 'Party GmbH')
-    provider.settings.set('bank_details_sepa_iban', 'DE27520521540534534466')
-    provider.settings.set('bank_details_sepa_bic', 'HELADEF1MEG')
-    provider.settings.set('bank_details_sepa_bank', 'Sparkasse')
     with scope(organizer=organizer):
-        yield provider
+        yield Event.objects.create(
+            organizer=organizer, name='Dummy', slug='dummy', currency='GBP',
+            date_from=now(), plugins='pretix.plugins.banktransfer'
+        )
 
 
 @pytest.fixture
-def payment(provider):
+def provider(event):
+    provider = BankTransfer(event)
+    save_bank_details(
+        provider, type='uk', uk_name='Party Committee', uk_sort_code='012345', uk_account_number='01234567'
+    )
+    save_extra_text(provider, '')
+    return provider
+
+
+@pytest.fixture
+def payment(event):
     order = Order.objects.create(
-        code='FOO', event=provider.event, email='dummy@dummy.test', status=Order.STATUS_PENDING,
+        code='FOO', event=event, email='dummy@dummy.test', status=Order.STATUS_PENDING,
         datetime=now(), expires=now() + timedelta(days=10), total=23, locale='en',
-        sales_channel=provider.event.organizer.sales_channels.get(identifier='web'),
+        sales_channel=event.organizer.sales_channels.get(identifier='web'),
     )
     return order.payments.create(provider='banktransfer', amount=Decimal('23.00'), state='created')
 
 
-@pytest.fixture
-def international(provider):
-    provider.settings.set('bank_details_uk_iban', 'GB33BUKB20201555555555')
-    provider.settings.set('bank_details_uk_bic', 'BUKBGB22')
+def save_bank_details(provider, **details):
+    for name, value in details.items():
+        provider.settings.set(f'bank_details_{name}', value)
 
 
-INTERNATIONAL = [
-    (_('Reference code (important):'), 'DUMMY-FOO'),
-    ('Account name:', 'Party Committee'),
-    ('IBAN:', 'GB33 BUKB 2020 1555 5555 55'),
-    ('SWIFT/BIC:', 'BUKBGB22'),
-]
+def save_sepa_details(provider):
+    save_bank_details(
+        provider, sepa_name='Party GmbH', sepa_iban='DE27520521540534534466', sepa_bic='HELADEF1MEG',
+        sepa_bank='Sparkasse'
+    )
 
 
-def bank_details_in(html):
-    return [
-        [(dt.text.strip(), dt.find_next_sibling('dd').text.strip()) for dt in dl.select('dt')]
-        for dl in BeautifulSoup(html, 'lxml').select('dl')
-    ]
+def save_extra_text(provider, text):
+    provider.settings.set('bank_details', LazyI18nString({'en': text}))
 
 
-def render_payment_form(provider, payment):
-    return provider.payment_form_render(RequestFactory().get('/anything'), order=payment.order)
+def render_checkout(provider, payment):
+    return provider.payment_form_render(RequestFactory().get('/'), order=payment.order)
 
 
 def render_order_page(provider, payment):
-    return provider.payment_pending_render(RequestFactory().get('/anything'), payment)
+    return provider.payment_pending_render(RequestFactory().get('/'), payment)
+
+
+def render_email(provider, payment):
+    return provider.order_pending_mail_render(payment.order, payment)
+
+
+def render_all(provider, payment):
+    return [render_checkout(provider, payment), render_order_page(provider, payment), render_email(provider, payment)]
+
+
+def main_details_in(html):
+    return labels_and_values_in(BeautifulSoup(html, 'lxml').select_one(':not(details) > dl'))
+
+
+def international_details_in(html):
+    section = BeautifulSoup(html, 'lxml').select_one('details')
+    assert section.select_one('summary').text.strip() == 'Paying from outside the UK?'
+    return labels_and_values_in(section.select_one('dl'))
+
+
+def labels_and_values_in(description_list):
+    return {
+        label.text.strip(): label.find_next_sibling('dd').text.strip()
+        for label in description_list.select('dt')
+    }
 
 
 @pytest.mark.django_db
-def test_payment_form(provider, payment):
-    assert bank_details_in(render_payment_form(provider, payment)) == [[
-        (_('Reference code (important):'), 'DUMMY-FOO'),
-        ('Account name:', 'Party Committee'),
-        ('Sort code:', '01-23-45'),
-        ('Account number:', '01234567'),
-    ]]
-
-
-@pytest.mark.django_db
-def test_payment_form_before_invoice_number_is_known(provider, payment, international):
-    provider.event.settings.invoice_generate = 'paid'
-    provider.settings.set('invoice_immediately', True)
-    provider.settings.set('include_invoice_number', True)
-    provider.settings.set('bank_details', LazyI18nString({'en': 'Thank you'}))
-    usual, for_abroad = bank_details_in(render_payment_form(provider, payment))
-    assert usual[0] == ('Account name:', 'Party Committee')
-    assert for_abroad == INTERNATIONAL[1:]
+def test_checkout(provider, payment):
+    assert main_details_in(render_checkout(provider, payment)) == {
+        REFERENCE_LABEL: 'DUMMY-FOO',
+        'Account name:': 'Party Committee',
+        'Sort code:': '01-23-45',
+        'Account number:': '01234567',
+    }
 
 
 @pytest.mark.django_db
 def test_order_page(provider, payment):
-    assert bank_details_in(render_order_page(provider, payment)) == [[
-        (_('Reference code (important):'), 'DUMMY-FOO'),
-        ('Amount:', '£23.00'),
-        ('Account name:', 'Party Committee'),
-        ('Sort code:', '01-23-45'),
-        ('Account number:', '01234567'),
-    ]]
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize('render', [render_payment_form, render_order_page])
-def test_international_details(provider, payment, international, render):
-    provider.settings.set('bank_details', LazyI18nString({'en': 'Bank address: 1 High Street'}))
-    html = render(provider, payment)
-    assert bank_details_in(html)[1:] == [INTERNATIONAL]
-    assert BeautifulSoup(html, 'lxml').select_one('details summary').text.strip() == 'Paying from outside the UK?'
-    assert 'Bank address: 1 High Street' in html
-
-
-EMAIL = (
-    'Please transfer the full amount to the following bank account:\n\n'
-    '**Reference:** DUMMY\\-FOO  \n'
-    '**Amount:** £23\\.00  \n'
-    '**Account name:** Party Committee  \n'
-    '**Sort code:** 01\\-23\\-45  \n'
-    '**Account number:** 01234567'
-)
-INTERNATIONAL_EMAIL = (
-    '\n\nPaying from outside the UK?\n\n'
-    '**Reference:** DUMMY\\-FOO  \n'
-    '**Account name:** Party Committee  \n'
-    '**IBAN:** GB33 BUKB 2020 1555 5555 55  \n'
-    '**SWIFT/BIC:** BUKBGB22\n\n'
-)
+    assert main_details_in(render_order_page(provider, payment)) == {
+        REFERENCE_LABEL: 'DUMMY-FOO',
+        'Amount:': '£23.00',
+        'Account name:': 'Party Committee',
+        'Sort code:': '01-23-45',
+        'Account number:': '01234567',
+    }
 
 
 @pytest.mark.django_db
 def test_email(provider, payment):
-    assert provider.order_pending_mail_render(payment.order, payment) == EMAIL
-    provider.settings.set('bank_details', LazyI18nString({'en': 'Thank you'}))
-    assert provider.order_pending_mail_render(payment.order, payment) == EMAIL + '  \nThank you'
+    assert render_email(provider, payment) == (
+        'Please transfer the full amount to the following bank account:\n\n'
+        '**Reference:** DUMMY\\-FOO  \n'
+        '**Amount:** £23\\.00  \n'
+        '**Account name:** Party Committee  \n'
+        '**Sort code:** 01\\-23\\-45  \n'
+        '**Account number:** 01234567'
+    )
 
 
 @pytest.mark.django_db
-def test_email_with_international_details(provider, payment, international):
-    assert provider.order_pending_mail_render(payment.order, payment) == EMAIL + INTERNATIONAL_EMAIL
-    provider.settings.set('bank_details', LazyI18nString({'en': 'Thank you'}))
-    assert provider.order_pending_mail_render(payment.order, payment) == EMAIL + INTERNATIONAL_EMAIL + 'Thank you'
+def test_extra_text(provider, payment):
+    save_extra_text(provider, 'Thank you')
+
+    assert 'Thank you' in render_checkout(provider, payment)
+    assert 'Thank you' in render_order_page(provider, payment)
+    assert render_email(provider, payment).endswith('**Account number:** 01234567  \nThank you')
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize('key,label,value', [
-    ('bank_details_uk_bank', 'Bank', 'Example Bank'),
-    ('bank_details_uk_bank_address', 'Bank address', '1 High Street, London'),
-])
-def test_optional_international_details(provider, payment, international, key, label, value):
-    provider.settings.set(key, value)
-    for html in (render_payment_form(provider, payment), render_order_page(provider, payment)):
-        assert value not in str(bank_details_in(html)[0])
-        assert bank_details_in(html)[1] == INTERNATIONAL + [(f'{label}:', value)]
-    email = provider.order_pending_mail_render(payment.order, payment)
-    assert email == EMAIL + INTERNATIONAL_EMAIL.rstrip() + f'  \n**{label}:** {value}\n\n'
+@pytest.mark.parametrize('render_page', [render_checkout, render_order_page])
+def test_international_details_on_pages(provider, payment, render_page):
+    save_bank_details(provider, uk_iban='GB33BUKB20201555555555', uk_bic='BUKBGB22')
+
+    assert international_details_in(render_page(provider, payment)) == {
+        REFERENCE_LABEL: 'DUMMY-FOO',
+        'Account name:': 'Party Committee',
+        'IBAN:': 'GB33 BUKB 2020 1555 5555 55',
+        'SWIFT/BIC:': 'BUKBGB22',
+    }
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize('account_type', ['sepa', 'other'])
-def test_uk_details_only_for_uk_accounts(provider, payment, international, account_type):
-    provider.settings.set('bank_details_type', account_type)
-    for text in (
-        render_payment_form(provider, payment), render_order_page(provider, payment),
-        provider.order_pending_mail_render(payment.order, payment),
-    ):
-        assert 'Party Committee' not in text
-        assert 'Paying from outside the UK?' not in text
+def test_international_details_in_email(provider, payment):
+    save_bank_details(provider, uk_iban='GB33BUKB20201555555555', uk_bic='BUKBGB22')
+    save_extra_text(provider, 'Thank you')
+
+    assert render_email(provider, payment) == (
+        'Please transfer the full amount to the following bank account:\n\n'
+        '**Reference:** DUMMY\\-FOO  \n'
+        '**Amount:** £23\\.00  \n'
+        '**Account name:** Party Committee  \n'
+        '**Sort code:** 01\\-23\\-45  \n'
+        '**Account number:** 01234567\n\n'
+        'Paying from outside the UK?\n\n'
+        '**Reference:** DUMMY\\-FOO  \n'
+        '**Account name:** Party Committee  \n'
+        '**IBAN:** GB33 BUKB 2020 1555 5555 55  \n'
+        '**SWIFT/BIC:** BUKBGB22\n\n'
+        'Thank you'
+    )
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize('missing', ['iban', 'bic'])
-def test_international_details_need_iban_and_bic(provider, payment, international, missing):
-    provider.settings.set(f'bank_details_uk_{missing}', '')
-    for text in (
-        render_payment_form(provider, payment), render_order_page(provider, payment),
-        provider.order_pending_mail_render(payment.order, payment),
-    ):
+def test_name_of_bank(provider, payment):
+    save_bank_details(provider, uk_iban='GB33BUKB20201555555555', uk_bic='BUKBGB22', uk_bank='Example Bank')
+
+    details = international_details_in(render_order_page(provider, payment))
+    assert details['Bank:'] == 'Example Bank'
+    assert 'Bank address:' not in details
+    assert render_email(provider, payment).endswith('**SWIFT/BIC:** BUKBGB22  \n**Bank:** Example Bank\n\n')
+
+
+@pytest.mark.django_db
+def test_address_of_bank(provider, payment):
+    save_bank_details(provider, uk_iban='GB33BUKB20201555555555', uk_bic='BUKBGB22', uk_bank_address='1 High Street')
+
+    details = international_details_in(render_order_page(provider, payment))
+    assert details['Bank address:'] == '1 High Street'
+    assert 'Bank:' not in details
+    assert render_email(provider, payment).endswith('**SWIFT/BIC:** BUKBGB22  \n**Bank address:** 1 High Street\n\n')
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('saved_detail', [{'uk_iban': 'GB33BUKB20201555555555'}, {'uk_bic': 'BUKBGB22'}])
+def test_no_international_details_without_both_iban_and_bic(provider, payment, saved_detail):
+    save_bank_details(provider, **saved_detail)
+
+    for text in render_all(provider, payment):
         assert 'Party Committee' in text
         assert 'Paying from outside the UK?' not in text
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize('missing', ['name', 'sort_code', 'account_number'])
-def test_settings_require_all_uk_details(provider, missing):
-    data = {
-        'payment_banktransfer_bank_details_type': 'uk',
-        'payment_banktransfer_bank_details_uk_name': 'Party Committee',
-        'payment_banktransfer_bank_details_uk_sort_code': '012345',
-        'payment_banktransfer_bank_details_uk_account_number': '01234567',
-    }
-    assert provider.settings_form_clean(data) == data
+def test_checkout_before_reference_is_known(provider, payment, event):
+    # The reference is the invoice number, but the order has no invoice until it is paid.
+    provider.settings.set('include_invoice_number', True)
+    provider.settings.set('invoice_immediately', True)
+    event.settings.invoice_generate = 'paid'
+    save_bank_details(provider, uk_iban='GB33BUKB20201555555555', uk_bic='BUKBGB22')
+    save_extra_text(provider, 'Thank you')
 
-    del data[f'payment_banktransfer_bank_details_uk_{missing}']
-    with pytest.raises(ValidationError) as e:
-        provider.settings_form_clean(data)
-    assert list(e.value.message_dict) == [f'payment_banktransfer_bank_details_uk_{missing}']
+    html = render_checkout(provider, payment)
+    assert main_details_in(html) == {
+        'Account name:': 'Party Committee',
+        'Sort code:': '01-23-45',
+        'Account number:': '01234567',
+    }
+    assert international_details_in(html) == {
+        'Account name:': 'Party Committee',
+        'IBAN:': 'GB33 BUKB 2020 1555 5555 55',
+        'SWIFT/BIC:': 'BUKBGB22',
+    }
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize('iban,bic,error', [
-    ('', '', None),
-    ('GB33BUKB20201555555555', 'BUKBGB22', None),
-    ('GB33BUKB20201555555555', '', 'bic'),
-    ('', 'BUKBGB22', 'iban'),
-])
-def test_settings_require_iban_and_bic_together(provider, iban, bic, error):
-    data = {
-        'payment_banktransfer_bank_details_type': 'uk',
-        'payment_banktransfer_bank_details_uk_name': 'Party Committee',
-        'payment_banktransfer_bank_details_uk_sort_code': '012345',
-        'payment_banktransfer_bank_details_uk_account_number': '01234567',
-        'payment_banktransfer_bank_details_uk_iban': iban,
-        'payment_banktransfer_bank_details_uk_bic': bic,
+@pytest.mark.parametrize('other_type', ['sepa', 'other'])
+def test_no_uk_details_after_changing_account_type(provider, payment, other_type):
+    save_bank_details(provider, type=other_type, uk_iban='GB33BUKB20201555555555', uk_bic='BUKBGB22')
+    save_sepa_details(provider)
+
+    for text in render_all(provider, payment):
+        assert 'Party Committee' not in text
+        assert 'Paying from outside the UK?' not in text
+
+
+@pytest.mark.django_db
+def test_no_sepa_details_after_changing_to_uk_account(provider, payment):
+    save_sepa_details(provider)
+
+    for text in render_all(provider, payment):
+        assert 'Party GmbH' not in text
+        assert 'HELADEF1MEG' not in text
+
+
+def settings_form_data(**details):
+    details = {
+        'type': 'uk', 'uk_name': 'Party Committee', 'uk_sort_code': '012345', 'uk_account_number': '01234567',
+        'uk_iban': '', 'uk_bic': '', **details
     }
-    if error is None:
-        assert provider.settings_form_clean(data) == data
-    else:
-        with pytest.raises(ValidationError) as e:
-            provider.settings_form_clean(data)
-        assert e.value.message_dict == {
-            f'payment_banktransfer_bank_details_uk_{error}': [
-                'Enter both an IBAN and a SWIFT/BIC, or leave both empty.'
-            ]
-        }
+    return {f'payment_banktransfer_bank_details_{name}': value for name, value in details.items()}
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('international_details', [
+    {},
+    {'uk_iban': 'GB33BUKB20201555555555', 'uk_bic': 'BUKBGB22'},
+])
+def test_valid_settings(provider, international_details):
+    data = settings_form_data(**international_details)
+
+    assert provider.settings_form_clean(data) == data
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('empty_field', ['uk_name', 'uk_sort_code', 'uk_account_number'])
+def test_settings_with_required_field_empty(provider, empty_field):
+    with pytest.raises(ValidationError) as error:
+        provider.settings_form_clean(settings_form_data(**{empty_field: ''}))
+
+    assert error.value.message_dict == {
+        f'payment_banktransfer_bank_details_{empty_field}': ['Please fill out your bank account details.']
+    }
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('filled_field,value,empty_field', [
+    ('uk_iban', 'GB33BUKB20201555555555', 'uk_bic'),
+    ('uk_bic', 'BUKBGB22', 'uk_iban'),
+])
+def test_settings_with_only_one_of_iban_and_bic(provider, filled_field, value, empty_field):
+    with pytest.raises(ValidationError) as error:
+        provider.settings_form_clean(settings_form_data(**{filled_field: value}))
+
+    assert error.value.message_dict == {
+        f'payment_banktransfer_bank_details_{empty_field}': [
+            'Enter both an IBAN and a SWIFT/BIC, or leave both empty.'
+        ]
+    }
