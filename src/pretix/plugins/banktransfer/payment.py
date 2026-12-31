@@ -53,7 +53,11 @@ from pretix.base.payment import BasePaymentProvider
 from pretix.base.templatetags.money import money_filter
 from pretix.base.templatetags.rich_text import markdown_email_escape
 from pretix.helpers.payment import generate_payment_qr_codes
+from pretix.plugins.banktransfer.forms import AccountNumberField, SortCodeField
 from pretix.plugins.banktransfer.templatetags.ibanformat import ibanformat
+from pretix.plugins.banktransfer.templatetags.sortcodeformat import (
+    sortcodeformat,
+)
 from pretix.presale.views.cart import cart_session
 
 
@@ -78,6 +82,7 @@ class BankTransfer(BasePaymentProvider):
                 widget=forms.RadioSelect,
                 choices=(
                     ('sepa', _('SEPA bank account')),
+                    ('uk', _('UK bank account')),
                     ('other', _('Other bank account')),
                 ),
                 initial='sepa'
@@ -124,6 +129,74 @@ class BankTransfer(BasePaymentProvider):
                 ),
                 required=False
             )),
+            ('bank_details_uk_name', forms.CharField(
+                label=_('Account name'),
+                widget=forms.TextInput(
+                    attrs={
+                        'data-display-dependency': '#id_payment_banktransfer_bank_details_type_1',
+                        'data-required-if': '#id_payment_banktransfer_bank_details_type_1'
+                    }
+                ),
+                required=False
+            )),
+            ('bank_details_uk_sort_code', SortCodeField(
+                label=_('Sort code'),
+                widget=forms.TextInput(
+                    attrs={
+                        'data-display-dependency': '#id_payment_banktransfer_bank_details_type_1',
+                        'data-required-if': '#id_payment_banktransfer_bank_details_type_1'
+                    }
+                ),
+                required=False
+            )),
+            ('bank_details_uk_account_number', AccountNumberField(
+                label=_('Account number'),
+                widget=forms.TextInput(
+                    attrs={
+                        'data-display-dependency': '#id_payment_banktransfer_bank_details_type_1',
+                        'data-required-if': '#id_payment_banktransfer_bank_details_type_1'
+                    }
+                ),
+                required=False
+            )),
+            ('bank_details_uk_iban', IBANFormField(
+                label=_('IBAN'),
+                help_text=_('Enter both an IBAN and a SWIFT/BIC to show customers how to pay from outside the UK.'),
+                widget=forms.TextInput(
+                    attrs={
+                        'data-display-dependency': '#id_payment_banktransfer_bank_details_type_1',
+                    }
+                ),
+                required=False
+            )),
+            ('bank_details_uk_bic', BICFormField(
+                label=_('SWIFT/BIC'),
+                widget=forms.TextInput(
+                    attrs={
+                        'data-display-dependency': '#id_payment_banktransfer_bank_details_type_1',
+                    }
+                ),
+                required=False
+            )),
+            ('bank_details_uk_bank', forms.CharField(
+                label=_('Name of bank'),
+                help_text=_('Shown to customers who pay from outside the UK, whose bank may require it.'),
+                widget=forms.TextInput(
+                    attrs={
+                        'data-display-dependency': '#id_payment_banktransfer_bank_details_type_1',
+                    }
+                ),
+                required=False
+            )),
+            ('bank_details_uk_bank_address', forms.CharField(
+                label=_('Address of bank'),
+                widget=forms.TextInput(
+                    attrs={
+                        'data-display-dependency': '#id_payment_banktransfer_bank_details_type_1',
+                    }
+                ),
+                required=False
+            )),
             ('bank_details', I18nFormField(
                 label=_('Bank account details'),
                 widget=I18nMarkdownTextarea,
@@ -134,7 +207,7 @@ class BankTransfer(BasePaymentProvider):
                 widget_kwargs={'attrs': {
                     'rows': '4',
                     'placeholder': _(
-                        'For SEPA accounts, you can leave this empty. Otherwise, please add everything that '
+                        'For SEPA and UK accounts, you can leave this empty. Otherwise, please add everything that '
                         'your customers need to transfer the money, e.g. account numbers, routing numbers, '
                         'addresses, etc.'
                     ),
@@ -220,6 +293,13 @@ class BankTransfer(BasePaymentProvider):
         )
         d.move_to_end('invoice_immediately', last=False)
         d.move_to_end('bank_details', last=False)
+        d.move_to_end('bank_details_uk_bank_address', last=False)
+        d.move_to_end('bank_details_uk_bank', last=False)
+        d.move_to_end('bank_details_uk_bic', last=False)
+        d.move_to_end('bank_details_uk_iban', last=False)
+        d.move_to_end('bank_details_uk_account_number', last=False)
+        d.move_to_end('bank_details_uk_sort_code', last=False)
+        d.move_to_end('bank_details_uk_name', last=False)
         d.move_to_end('bank_details_sepa_bank', last=False)
         d.move_to_end('bank_details_sepa_bic', last=False)
         d.move_to_end('bank_details_sepa_iban', last=False)
@@ -230,11 +310,16 @@ class BankTransfer(BasePaymentProvider):
         return d
 
     def settings_form_clean(self, cleaned_data):
-        if cleaned_data.get('payment_banktransfer_bank_details_type') == 'sepa':
-            for f in (
+        required_fields = {
+            'sepa': (
                 'bank_details_sepa_name', 'bank_details_sepa_bank', 'bank_details_sepa_bic',
                 'bank_details_sepa_iban'
-            ):
+            ),
+            'uk': ('bank_details_uk_name', 'bank_details_uk_sort_code', 'bank_details_uk_account_number'),
+        }
+        account_type = cleaned_data.get('payment_banktransfer_bank_details_type')
+        if account_type in required_fields:
+            for f in required_fields[account_type]:
                 if not cleaned_data.get('payment_banktransfer_%s' % f):
                     raise ValidationError(
                         {'payment_banktransfer_%s' % f: _('Please fill out your bank account details.')})
@@ -242,6 +327,17 @@ class BankTransfer(BasePaymentProvider):
             if not cleaned_data.get('payment_banktransfer_bank_details'):
                 raise ValidationError(
                     {'payment_banktransfer_bank_details': _('Please enter your bank account details.')})
+
+        if account_type == 'uk':
+            iban_key = 'payment_banktransfer_bank_details_uk_iban'
+            bic_key = 'payment_banktransfer_bank_details_uk_bic'
+            # An invalid value is not in cleaned_data and has its own error message.
+            is_valid = iban_key in cleaned_data and bic_key in cleaned_data
+            if is_valid and bool(cleaned_data[iban_key]) != bool(cleaned_data[bic_key]):
+                raise ValidationError({
+                    bic_key if cleaned_data[iban_key] else iban_key:
+                        _('Enter both an IBAN and a SWIFT/BIC, or leave both empty.')
+                })
         return cleaned_data
 
     def is_allowed(self, request: HttpRequest, total: Decimal=None) -> bool:
@@ -304,13 +400,42 @@ class BankTransfer(BasePaymentProvider):
                 (_("BIC"), self.settings.get('bank_details_sepa_bic')),
                 (_("Bank"), self.settings.get('bank_details_sepa_bank')),
             )
+        elif self.settings.get('bank_details_type') == 'uk':
+            bankdetails = (
+                (_("Reference"), self._code(order, force=True)),
+                (_("Amount"), money_filter(payment.amount, self.event.currency)),
+                (_("Account name"), self.settings.get('bank_details_uk_name')),
+                (_("Sort code"), sortcodeformat(self.settings.get('bank_details_uk_sort_code'))),
+                (_("Account number"), self.settings.get('bank_details_uk_account_number')),
+            )
         else:
             bankdetails = (
                 (_("Reference"), self._code(order, force=True)),
                 (_("Amount"), money_filter(payment.amount, self.event.currency)),
             )
-        t += md_nl2br.join([f"**{markdown_email_escape(k)}:** {markdown_email_escape(v)}" for k, v in bankdetails])
-        if self.settings.get('bank_details', as_type=LazyI18nString):
+
+        def render_rows(rows):
+            return md_nl2br.join([f"**{markdown_email_escape(k)}:** {markdown_email_escape(v)}" for k, v in rows])
+
+        t += render_rows(bankdetails)
+        has_international_details = (
+            self.settings.get('bank_details_type') == 'uk'
+            and self.settings.get('bank_details_uk_iban')
+            and self.settings.get('bank_details_uk_bic')
+        )
+        if has_international_details:
+            t += "\n\n" + gettext("Paying from outside the UK?") + "\n\n"
+            international_details = (
+                (_("Reference"), self._code(order, force=True)),
+                (_("Account name"), self.settings.get('bank_details_uk_name')),
+                (_("IBAN"), ibanformat(self.settings.get('bank_details_uk_iban'))),
+                (_("SWIFT/BIC"), self.settings.get('bank_details_uk_bic')),
+                (_("Bank"), self.settings.get('bank_details_uk_bank')),
+                (_("Bank address"), self.settings.get('bank_details_uk_bank_address')),
+            )
+            t += render_rows([(label, value) for label, value in international_details if value])
+            t += "\n\n"
+        elif self.settings.get('bank_details', as_type=LazyI18nString):
             t += md_nl2br
         t += str(self.settings.get('bank_details', as_type=LazyI18nString))
         return t

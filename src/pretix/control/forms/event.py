@@ -2008,6 +2008,13 @@ class QuickSetupForm(I18nForm):
     payment_banktransfer_bank_details_sepa_iban = btf['bank_details_sepa_iban']
     payment_banktransfer_bank_details_sepa_bic = btf['bank_details_sepa_bic']
     payment_banktransfer_bank_details_sepa_bank = btf['bank_details_sepa_bank']
+    payment_banktransfer_bank_details_uk_name = btf['bank_details_uk_name']
+    payment_banktransfer_bank_details_uk_sort_code = btf['bank_details_uk_sort_code']
+    payment_banktransfer_bank_details_uk_account_number = btf['bank_details_uk_account_number']
+    payment_banktransfer_bank_details_uk_iban = btf['bank_details_uk_iban']
+    payment_banktransfer_bank_details_uk_bic = btf['bank_details_uk_bic']
+    payment_banktransfer_bank_details_uk_bank = btf['bank_details_uk_bank']
+    payment_banktransfer_bank_details_uk_bank_address = btf['bank_details_uk_bank_address']
     payment_banktransfer_bank_details = btf['bank_details']
 
     def __init__(self, *args, **kwargs):
@@ -2023,7 +2030,7 @@ class QuickSetupForm(I18nForm):
                 f.widget.attrs['data-required-if'] += ",#id_payment_banktransfer__enabled"
 
         self.fields['payment_banktransfer_bank_details'].widget.attrs["data-required-if"] = (
-            "#id_payment_banktransfer_bank_details_type_1,#id_payment_banktransfer__enabled"
+            "#id_payment_banktransfer_bank_details_type_2,#id_payment_banktransfer__enabled"
         )
 
     def clean(self):

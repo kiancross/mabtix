@@ -1,0 +1,25 @@
+{% load i18n %}
+{% load ibanformat %}
+
+{% if settings.bank_details_type == "uk" and settings.bank_details_uk_iban and settings.bank_details_uk_bic %}
+    <details class="helper-space-below">
+        <summary class="helper-space-below">
+            <span class="fa fa-fw chevron"></span>
+            {% trans "Paying from outside the UK?" %}
+        </summary>
+        <dl class="dl-horizontal">
+            {% if code %}
+                <dt>{% trans "Reference code (important):" %}</dt><dd><b>{{ code }}</b></dd>
+            {% endif %}
+            <dt>{% trans "Account name" %}:</dt><dd>{{ settings.bank_details_uk_name }}</dd>
+            <dt>{% trans "IBAN" %}:</dt><dd>{{ settings.bank_details_uk_iban|ibanformat }}</dd>
+            <dt>{% trans "SWIFT/BIC" %}:</dt><dd>{{ settings.bank_details_uk_bic }}</dd>
+            {% if settings.bank_details_uk_bank %}
+                <dt>{% trans "Bank" %}:</dt><dd>{{ settings.bank_details_uk_bank }}</dd>
+            {% endif %}
+            {% if settings.bank_details_uk_bank_address %}
+                <dt>{% trans "Bank address" %}:</dt><dd>{{ settings.bank_details_uk_bank_address }}</dd>
+            {% endif %}
+        </dl>
+    </details>
+{% endif %}

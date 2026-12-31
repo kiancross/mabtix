@@ -102,13 +102,54 @@ class EventsTest(SoupTest):
         resp = self.client.get('/control/event/%s/%s/quickstart/' % (self.orga1.slug, self.event1.slug))
         self.assertRedirects(resp, '/control/event/%s/%s/' % (self.orga1.slug, self.event1.slug))
 
+    def test_quick_setup_uk_bank_account(self):
+        doc = self.get_doc('/control/event/%s/%s/quickstart/' % (self.orga1.slug, self.event1.slug))
+        self.post_doc('/control/event/%s/%s/quickstart/' % (self.orga1.slug, self.event1.slug), {
+            **extract_form_fields(doc.select('.container-fluid form')[0]),
+            'payment_banktransfer__enabled': 'on',
+            'payment_banktransfer_bank_details_type': 'uk',
+            'payment_banktransfer_bank_details_uk_name': 'Party Committee',
+            'payment_banktransfer_bank_details_uk_sort_code': '01-23-45',
+            'payment_banktransfer_bank_details_uk_account_number': '01234567',
+            'payment_banktransfer_bank_details_uk_iban': 'GB33 BUKB 2020 1555 5555 55',
+            'payment_banktransfer_bank_details_uk_bic': 'BUKBGB22',
+            'payment_banktransfer_bank_details_uk_bank': 'Example Bank',
+            'payment_banktransfer_bank_details_uk_bank_address': '1 High Street, London',
+        })
+        self.event1.settings.flush()
+        assert self.event1.settings.payment_banktransfer_bank_details_type == 'uk'
+        assert self.event1.settings.payment_banktransfer_bank_details_uk_name == 'Party Committee'
+        assert self.event1.settings.payment_banktransfer_bank_details_uk_sort_code == '012345'
+        assert self.event1.settings.payment_banktransfer_bank_details_uk_account_number == '01234567'
+        assert self.event1.settings.payment_banktransfer_bank_details_uk_iban == 'GB33BUKB20201555555555'
+        assert self.event1.settings.payment_banktransfer_bank_details_uk_bic == 'BUKBGB22'
+        assert self.event1.settings.payment_banktransfer_bank_details_uk_bank == 'Example Bank'
+        assert self.event1.settings.payment_banktransfer_bank_details_uk_bank_address == '1 High Street, London'
+
+    def test_quick_setup_bank_details_depend_on_account_type(self):
+        doc = self.get_doc('/control/event/%s/%s/quickstart/' % (self.orga1.slug, self.event1.slug))
+
+        sepa_button = doc.select_one('[name=payment_banktransfer_bank_details_type][value=sepa]')
+        for name in ('name', 'iban', 'bic', 'bank'):
+            field = doc.select_one(f'[name=payment_banktransfer_bank_details_sepa_{name}]')
+            assert field['data-display-dependency'] == f'#{sepa_button["id"]}'
+
+        uk_button = doc.select_one('[name=payment_banktransfer_bank_details_type][value=uk]')
+        for name in ('name', 'sort_code', 'account_number', 'iban', 'bic', 'bank', 'bank_address'):
+            field = doc.select_one(f'[name=payment_banktransfer_bank_details_uk_{name}]')
+            assert field['data-display-dependency'] == f'#{uk_button["id"]}'
+
+        other_button = doc.select_one('[name=payment_banktransfer_bank_details_type][value=other]')
+        text_box = doc.select_one('[name=payment_banktransfer_bank_details_0]')
+        assert text_box['data-required-if'] == f'#{other_button["id"]},#id_payment_banktransfer__enabled'
+
     def test_quick_setup_total_quota(self):
         doc = self.get_doc('/control/event/%s/%s/quickstart/' % (self.orga1.slug, self.event1.slug))
         doc.select("[name=show_quota_left]")[0]['checked'] = "checked"
         doc.select("[name=ticket_download]")[0]['checked'] = "checked"
         doc.select("[name=contact_mail]")[0]['value'] = "test@example.org"
         doc.select("[name=payment_banktransfer__enabled]")[0]['checked'] = "checked"
-        doc.select("[name=payment_banktransfer_bank_details_type]")[1]['checked'] = 'checked'
+        doc.select("[name=payment_banktransfer_bank_details_type]")[2]['checked'] = 'checked'
         del doc.select("[name=payment_banktransfer_bank_details_type]")[0]['checked']
         doc.select("[name*=payment_banktransfer_bank_details_0]")[0].contents[0].replace_with("Foo")
         doc.select("[name=total_quota]")[0]['value'] = "300"
@@ -155,7 +196,7 @@ class EventsTest(SoupTest):
         doc.select("[name=ticket_download]")[0]['checked'] = "checked"
         doc.select("[name=contact_mail]")[0]['value'] = "test@example.org"
         doc.select("[name=payment_banktransfer__enabled]")[0]['checked'] = "checked"
-        doc.select("[name=payment_banktransfer_bank_details_type]")[1]['checked'] = 'checked'
+        doc.select("[name=payment_banktransfer_bank_details_type]")[2]['checked'] = 'checked'
         del doc.select("[name=payment_banktransfer_bank_details_type]")[0]['checked']
         doc.select("[name*=payment_banktransfer_bank_details_0]")[0].contents[0].replace_with("Foo")
         doc.select("[name=total_quota]")[0]['value'] = ""
@@ -206,7 +247,7 @@ class EventsTest(SoupTest):
         doc.select("[name=ticket_download]")[0]['checked'] = "checked"
         doc.select("[name=contact_mail]")[0]['value'] = "test@example.org"
         doc.select("[name=payment_banktransfer__enabled]")[0]['checked'] = "checked"
-        doc.select("[name=payment_banktransfer_bank_details_type]")[1]['checked'] = 'checked'
+        doc.select("[name=payment_banktransfer_bank_details_type]")[2]['checked'] = 'checked'
         del doc.select("[name=payment_banktransfer_bank_details_type]")[0]['checked']
         doc.select("[name*=payment_banktransfer_bank_details_0]")[0].contents[0].replace_with("Foo")
         doc.select("[name=total_quota]")[0]['value'] = "120"
