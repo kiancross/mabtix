@@ -1,0 +1,15 @@
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+    <tr>
+        {% comment %}
+        The space around the code is the padding of ".code-space" in styles.css. A
+        margin on the table wouldn't work, because Outlook on Windows ignores it.
+        {% endcomment %}
+        <td class="code-space">
+            <table class="code-panel" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                    <td class="code" align="center">{{ code }}</td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+</table>

@@ -128,6 +128,7 @@ def test_update_check_mail_sent():
     assert len(djmail.outbox) == 1
     assert djmail.outbox[0].to == ['test@example.org']
     assert 'update' in djmail.outbox[0].subject
+    assert '/control/global/update/' in djmail.outbox[0].body
 
 
 @pytest.mark.django_db

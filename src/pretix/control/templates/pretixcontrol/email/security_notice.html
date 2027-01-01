@@ -1,0 +1,24 @@
+{% extends "pretixbase/email/staff/layout.html" %}
+{% load i18n %}
+{% block message %}
+    <p>{% trans "Hello," %}</p>
+    <p>
+        {% blocktrans trimmed with instance=site %}
+            The following changes were made to your {{ instance }} account:
+        {% endblocktrans %}
+    </p>
+    <ul>
+        {% for message in context.messages %}
+            <li>{{ message }}</li>
+        {% endfor %}
+    </ul>
+    <p>
+        {% blocktrans trimmed with instance=site %}
+            If you didn't make these changes, please contact the {{ instance }} support team immediately.
+        {% endblocktrans %}
+    </p>
+    <p>{% trans "You can review your account settings here:" %}</p>
+    {% include "pretixbase/email/staff/button.html" with url=context.url label=_("Go to account settings") %}
+    {% include "pretixbase/email/staff/thanks.html" %}
+{% endblock %}
+{% block link %}{% include "pretixbase/email/staff/link.html" with url=context.url %}{% endblock %}

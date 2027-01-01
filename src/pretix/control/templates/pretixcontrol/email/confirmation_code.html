@@ -1,0 +1,14 @@
+{% extends "pretixbase/email/staff/layout.html" %}
+{% load i18n %}
+{% block message %}
+    <p>{% trans "Hello," %}</p>
+    <p>{{ context.reason }}</p>
+    {% include "pretixbase/email/staff/code.html" with code=context.code %}
+    <p>
+        {% blocktrans trimmed with instance=site %}
+            Don't share this code with anyone. The {{ instance }} team will never ask you for it.
+        {% endblocktrans %}
+    </p>
+    <p>{% trans "If you didn't request this code, please contact us immediately." %}</p>
+    {% include "pretixbase/email/staff/thanks.html" %}
+{% endblock %}

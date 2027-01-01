@@ -497,7 +497,7 @@ class TeamInviteSerializer(serializers.ModelSerializer):
             gettext('You\'ve been invited to join %(organizer)s') % {
                 'organizer': self.context['organizer'].name,
             },
-            'pretixcontrol/email/invitation.txt',
+            'pretixcontrol/email/invitation.html',
             {
                 'instance': settings.PRETIX_INSTANCE_NAME,
                 'user': self,

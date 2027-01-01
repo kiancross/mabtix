@@ -170,18 +170,18 @@ def shred(self, event: Event, fileid: str, confirm_code: str, user: int=None, lo
     )
 
     if user:
-        with language(user.locale):
+        with language(user.locale, event.settings.region):
             event_name = str(event.name)
             mail(
                 user.email,
                 gettext('Data shredding completed for %(event)s') % {'event': event_name},
-                'pretixbase/email/shred_completed.txt',
+                'pretixbase/email/shred_completed.html',
                 {
                     'instance': settings.PRETIX_INSTANCE_NAME,
                     'user': user,
                     'organizer': event.organizer.name,
                     'event': event_name,
-                    'start_time': date_format(parse(indexdata['time']).astimezone(event.timezone), 'SHORT_DATETIME_FORMAT'),
+                    'start_time': date_format(parse(indexdata['time']).astimezone(event.timezone), 'DATETIME_FORMAT'),
                     'shredders': ', '.join([str(s.verbose_name) for s in shredders])
                 },
                 event=None,

@@ -175,7 +175,7 @@ def handle_login_source(user, request):
                 mail(
                     user.email,
                     _('New sign-in to your account'),
-                    'pretixcontrol/email/login_notice.txt',
+                    'pretixcontrol/email/login_notice.html',
                     {
                         'when': date_format(localtime(src.last_seen), 'DATETIME_FORMAT'),
                         'agent': src.agent_type,

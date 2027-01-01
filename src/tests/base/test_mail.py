@@ -43,6 +43,7 @@ from email.mime.text import MIMEText
 from unittest import mock
 
 import pytest
+from bs4 import BeautifulSoup
 from django.conf import settings
 from django.core import mail as djmail
 from django.test import override_settings
@@ -755,3 +756,194 @@ def test_mail_encoding(env, mailoutbox):
     assert "Test =C3=B6=C3=A4=C3=BC" in mail_plain
     assert "Test <b>=C3=96=C3=84=C3=9C</b>" in mail_plain
     assert max(len(x) for x in mail_plain.splitlines()) <= 76
+
+
+@pytest.mark.django_db
+def test_staff_email_has_staff_design(env):
+    _event, user, _organizer = env
+
+    mail(user.email, 'Test subject', LazyI18nString('Hello https://example.org'), {}, user=user)
+
+    html = OutgoingMail.objects.get().body_html
+    assert 'prefers-color-scheme: dark' in html
+    assert 'Test subject' in html
+    assert 'href="https://example.org"' in html
+
+
+@pytest.mark.django_db
+def test_customer_emails_do_not_have_staff_design(env):
+    event, _user, organizer = env
+
+    mail('dummy@dummy.test', 'Test subject', LazyI18nString('Hello'), {}, organizer=organizer)
+    mail('dummy@dummy.test', 'Test subject', LazyI18nString('Hello'), {}, event=event)
+
+    organizer_email, event_email = OutgoingMail.objects.order_by('pk')
+    assert 'prefers-color-scheme' not in organizer_email.body_html
+    assert 'prefers-color-scheme' not in event_email.body_html
+
+
+@pytest.mark.django_db
+def test_password_reset_has_button_and_link(env):
+    _event, user, _organizer = env
+
+    user.send_password_reset()
+
+    email = OutgoingMail.objects.get()
+    url = re.search(r'http\S+', email.body_plain).group()
+    assert '/control/forgot/recover?id=' in url
+    links = BeautifulSoup(email.body_html, 'html.parser').find_all('a', href=url)
+    assert [link.text for link in links] == ['Choose a new password', url]
+
+
+@pytest.mark.django_db
+@override_settings(PRETIX_INSTANCE_NAME='Example')
+def test_staff_email_lists_details_and_url_in_plain_text(env):
+    _event, user, _organizer = env
+
+    mail(user.email, 'Subject', 'pretixcontrol/email/login_notice.html', {
+        'when': 'Monday',
+        'agent': 'Firefox',
+        'os': 'Linux',
+        'url': 'https://example.org',
+    }, user=user)
+
+    message, _separator, _footer = OutgoingMail.objects.get().body_plain.partition('\r\n\r\n-- \r\n')
+    assert message == """Hello,
+
+We noticed a new sign-in to your Example account:
+
+- Time: Monday
+- Browser: Firefox
+- Operating system: Linux
+
+If it was you, no action is needed.
+
+If you don't recognize this sign-in, please change your password immediately:
+
+Go to account settings: https://example.org
+
+Thanks,
+The Example Team"""
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('template', [
+    'pretixbase/email/export_failed.html',
+    'pretixbase/email/update_available.html',
+    'pretixcontrol/email/forgot.html',
+    'pretixcontrol/email/invitation.html',
+    'pretixcontrol/email/login_notice.html',
+    'pretixcontrol/email/security_notice.html',
+])
+def test_staff_email_shows_url_as_text(env, template):
+    _event, user, _organizer = env
+    url = 'https://example.org/link?a=1&b=2'
+
+    mail(user.email, 'Subject', template, {'url': url}, user=user)
+
+    email = OutgoingMail.objects.get()
+    # Not every email app shows the button, so the text of another link is the URL itself.
+    links = BeautifulSoup(email.body_html, 'html.parser').find_all('a', href=url)
+    link_texts = [link.text for link in links]
+    assert link_texts.count(url) == 1
+    assert email.body_plain.count(url) == 1
+
+
+@pytest.mark.django_db
+@override_settings(PRETIX_INSTANCE_NAME='Example')
+def test_staff_email_shows_name_of_site(env):
+    _event, user, _organizer = env
+
+    user.send_password_reset()
+
+    html = OutgoingMail.objects.get().body_html
+    assert BeautifulSoup(html, 'html.parser').select_one('.site').text.strip() == 'Example'
+
+
+@pytest.mark.django_db
+@override_settings(PRETIX_INSTANCE_NAME='tickets.example.org')
+def test_staff_email_does_not_link_to_site_name_that_looks_like_domain(env):
+    _event, user, _organizer = env
+
+    user.send_password_reset()
+
+    html = OutgoingMail.objects.get().body_html
+    assert 'tickets.example.org' in html
+    assert 'http://tickets.example.org' not in html
+
+
+@pytest.mark.django_db
+def test_confirmation_code_copies_in_one_piece(env):
+    _event, user, _organizer = env
+
+    user.send_confirmation_code({}, 'email_verify')
+
+    email = OutgoingMail.objects.get()
+    code_line = re.search(r'^ {4}(?P<code>\d{7})$', email.body_plain, re.MULTILINE)
+    assert f'>{code_line["code"]}</td>' in email.body_html
+
+
+@pytest.mark.django_db
+def test_security_notice_lists_and_escapes_changes(env):
+    _event, user, _organizer = env
+
+    user.send_security_notice(['The device <b>Key</b> has been removed.', 'Another change.'])
+
+    email = OutgoingMail.objects.get()
+    assert '- The device <b>Key</b> has been removed.\n- Another change.' in email.body_plain
+    list_items = BeautifulSoup(email.body_html, 'html.parser').find_all('li')
+    assert [item.text for item in list_items] == ['The device <b>Key</b> has been removed.', 'Another change.']
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('is_soft_failure, has_warning', [
+    (True, False),
+    (False, True),
+])
+def test_failed_export_email_has_warning_unless_failure_is_soft(env, is_soft_failure, has_warning):
+    _event, user, _organizer = env
+
+    mail(user.email, 'Subject', 'pretixbase/email/export_failed.html', {'soft': is_soft_failure}, user=user)
+
+    warning = "If an export fails five times in a row, we'll stop sending it."
+    assert (warning in OutgoingMail.objects.get().body_plain) == has_warning
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('template, value_names', [
+    ('pretixbase/email/cancel_confirm.html', ['event', 'amount', 'confirmation_code']),
+    ('pretixbase/email/export_failed.html', ['event', 'reason']),
+    ('pretixbase/email/shred_completed.html', ['organizer', 'event', 'start_time', 'shredders']),
+    ('pretixbase/email/update_available.html', []),
+    ('pretixcontrol/email/confirmation_code.html', ['reason', 'code']),
+    ('pretixcontrol/email/email_setup.html', ['code', 'address']),
+    ('pretixcontrol/email/forgot.html', []),
+    ('pretixcontrol/email/invitation.html', ['organizer', 'team']),
+    ('pretixcontrol/email/login_notice.html', ['when', 'agent', 'os', 'device', 'country']),
+    ('pretixcontrol/email/security_notice.html', []),
+])
+def test_staff_email_shows_and_escapes_values(env, template, value_names):
+    _event, user, _organizer = env
+    # The "{url}" must stay as it is, because a value is not a template.
+    values = {name: f'<b>{name}</b> {{url}}' for name in value_names}
+
+    mail(user.email, '<b>subject</b>', template, {**values, 'url': 'https://example.org'}, user=user)
+
+    email = OutgoingMail.objects.get()
+    assert '&lt;b&gt;subject&lt;/b&gt;' in email.body_html
+    assert '<b>' not in email.body_html
+    for name in value_names:
+        assert f'&lt;b&gt;{name}&lt;/b&gt; {{url}}' in email.body_html
+        assert email.body_plain.count(f'<b>{name}</b> {{url}}') == 1
+
+
+@pytest.mark.django_db
+def test_plain_text_only_staff_email_has_no_html(env):
+    _event, user, _organizer = env
+
+    mail(user.email, 'Subject', 'pretixcontrol/email/forgot.html', {'url': 'https://example.org'},
+         user=user, plain_text_only=True)
+
+    email = OutgoingMail.objects.get()
+    assert 'Choose a new password: https://example.org' in email.body_plain
+    assert email.body_html is None

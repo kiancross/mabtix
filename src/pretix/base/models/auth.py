@@ -368,16 +368,13 @@ class User(AbstractBaseUser, PermissionsMixin, LoggingMixin):
     def send_security_notice(self, messages, email=None):
         from pretix.base.services.mail import mail
 
-        with language(self.locale):
-            msg = '- ' + '\n- '.join(str(m) for m in messages)
-
         mail(
             email or self.email,
             _('Changes to your account'),
-            'pretixcontrol/email/security_notice.txt',
+            'pretixcontrol/email/security_notice.html',
             {
                 'user': self,
-                'messages': msg,
+                'messages': messages,
                 'url': mainreverse_absolute('control:user.settings'),
                 'instance': settings.PRETIX_INSTANCE_NAME,
             },
@@ -420,7 +417,7 @@ class User(AbstractBaseUser, PermissionsMixin, LoggingMixin):
         mail(
             email or self.email,
             _('Your confirmation code'),
-            'pretixcontrol/email/confirmation_code.txt',
+            'pretixcontrol/email/confirmation_code.html',
             {
                 'user': self,
                 'reason': msg,
@@ -465,7 +462,7 @@ class User(AbstractBaseUser, PermissionsMixin, LoggingMixin):
         mail(
             self.email,
             _('Reset your password'),
-            'pretixcontrol/email/forgot.txt',
+            'pretixcontrol/email/forgot.html',
             {
                 'instance': settings.PRETIX_INSTANCE_NAME,
                 'user': self,

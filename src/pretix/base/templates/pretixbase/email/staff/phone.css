@@ -1,0 +1,14 @@
+@media (max-width: 599px) {
+    .gutter {
+        padding: 16px 12px 32px !important;
+    }
+
+    .card {
+        padding: 24px 20px !important;
+    }
+
+    h1 {
+        font-size: 24px !important;
+        line-height: 30px !important;
+    }
+}

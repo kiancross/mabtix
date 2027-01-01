@@ -1,0 +1,4 @@
+{% load i18n %}
+{# A translation is found by its exact text, which has two spaces after the comma. #}
+<p>{% filter linebreaksbr %}{% blocktrans with instance=site %}Thanks,  
+The {{ instance }} Team{% endblocktrans %}{% endfilter %}</p>

@@ -285,7 +285,7 @@ class MailSettingsSetupView(TemplateView):
                     mail(
                         sender_address,
                         gettext('Confirm %(address)s as a sender address') % {'address': sender_address},
-                        'pretixcontrol/email/email_setup.txt',
+                        'pretixcontrol/email/email_setup.html',
                         {
                             'code': self.request.session[session_key],
                             'address': sender_address,

@@ -1,0 +1,96 @@
+{% load i18n %}
+{% get_current_language as language %}
+{% get_current_language_bidi as is_rtl %}
+<!DOCTYPE html>
+<html lang="{{ language }}" dir="{% if is_rtl %}rtl{% else %}ltr{% endif %}" xmlns:o="urn:schemas-microsoft-com:office:office">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <meta name="supported-color-schemes" content="light dark">
+    <meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
+    <title>{% block title %}{{ subject }}{% endblock %}</title>
+    {% comment %}
+    Only Outlook on Windows reads an "[if mso]" block. Without this one, it can enlarge
+    parts of the email on a high-resolution screen, and use Times New Roman for the text.
+    {% endcomment %}
+    <!--[if mso]>
+    <xml>
+        <o:OfficeDocumentSettings>
+            <o:PixelsPerInch>96</o:PixelsPerInch>
+        </o:OfficeDocumentSettings>
+    </xml>
+    <style>
+        body, table, td, h1, p, a {
+            font-family: "Segoe UI", Arial, sans-serif !important;
+        }
+    </style>
+    <![endif]-->
+    {% comment %}
+    Some email apps ignore style blocks, so pretix copies these styles into the "style"
+    attribute of each element, and then removes this block.
+    {% endcomment %}
+    <style>
+        {% include "pretixbase/email/staff/styles.css" with start=is_rtl|yesno:"right,left" end=is_rtl|yesno:"left,right" %}
+    </style>
+    <style data-css-inline="keep">
+        {% include "pretixbase/email/staff/phone.css" %}
+    </style>
+    {% comment %}
+    The styles below use "@supports", which some email apps can't read. Those apps
+    ignore the whole block, so the styles for phones are in a block of their own.
+    {% endcomment %}
+    <style data-css-inline="keep">
+        {% comment %}
+        iPhones turn dates and addresses into links, which would otherwise be blue.
+        {% endcomment %}
+        .container a[x-apple-data-detectors] {
+            color: inherit !important;
+            text-decoration: none !important;
+        }
+
+        {% include "pretixbase/email/staff/dark.css" %}
+    </style>
+</head>
+<body class="page">
+    {% comment %}
+    Some email apps remove the "body" element, so the table has the same class and
+    direction.
+    {% endcomment %}
+    <table class="page" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="{% if is_rtl %}rtl{% else %}ltr{% endif %}">
+        <tr>
+            <td class="gutter" align="center">
+                {# Outlook on Windows ignores the "max-width" of the container. #}
+                <!--[if mso]>
+                <table role="presentation" align="center" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td>
+                <![endif]-->
+                <table class="container" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                    <tr>
+                        <td class="card">
+                            <p class="site">
+                                <a href="{{ site_url }}" target="_blank">{{ site }}</a>
+                            </p>
+                            {% block header %}
+                                <h1>{{ subject }}</h1>
+                            {% endblock %}
+                            {% block content %}
+                                <div class="message">{% block message %}{{ body|safe }}{% endblock %}</div>
+                            {% endblock %}
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="footer">
+                            {% block footer %}{% endblock %}
+                            <p>{% include "pretixbase/email/email_footer.html" %}</p>
+                            {% block link %}{% endblock %}
+                        </td>
+                    </tr>
+                </table>
+                <!--[if mso]>
+                </td></tr></table>
+                <![endif]-->
+            </td>
+        </tr>
+    </table>
+</body>
+</html>

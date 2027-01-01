@@ -1,0 +1,13 @@
+{% extends "pretixbase/email/staff/layout.html" %}
+{% load i18n %}
+{% block message %}
+    <p>{% trans "Hello," %}</p>
+    <p>
+        {% blocktrans trimmed with instance=site %}
+            An update is available for pretix or one of its plugins on {{ instance }}.
+        {% endblocktrans %}
+    </p>
+    {% include "pretixbase/email/staff/button.html" with url=context.url label=_("View updates") %}
+    {% include "pretixbase/email/staff/thanks.html" %}
+{% endblock %}
+{% block link %}{% include "pretixbase/email/staff/link.html" with url=context.url %}{% endblock %}

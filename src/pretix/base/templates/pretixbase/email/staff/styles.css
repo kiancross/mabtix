@@ -1,0 +1,226 @@
+body {
+    margin: 0;
+    padding: 0;
+    -webkit-text-size-adjust: 100%;
+}
+
+.page {
+    background-color: #f5f5f5;
+}
+
+.gutter {
+    padding: 32px 12px 48px;
+}
+
+.container {
+    max-width: 600px;
+    margin: 0 auto;
+    border-collapse: separate;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+td {
+    padding: 0;
+    vertical-align: top;
+    text-align: {{ start }};
+}
+
+td, p, li {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 16px;
+    line-height: 24px;
+}
+
+p, ul, ol, pre {
+    margin: 0 0 16px;
+}
+
+ul, ol {
+    padding: 0;
+    padding-{{ start }}: 24px;
+}
+
+{% comment %}
+A long line would otherwise make the email wider than the screen.
+{% endcomment %}
+pre, pre code {
+    white-space: pre-line;
+}
+
+a {
+    color: {{ color }};
+    text-decoration: underline;
+}
+
+.card {
+    padding: 36px 40px;
+    border: 1px solid #e4e4e4;
+    border-radius: 8px;
+    background-color: #ffffff;
+    color: #222222;
+}
+
+.site {
+    margin: 0 0 12px;
+}
+
+.site a {
+    color: {{ color }};
+    font-weight: 600;
+    text-decoration: none;
+}
+
+h1 {
+    margin: 0 0 20px;
+    font-size: 28px;
+    line-height: 34px;
+    letter-spacing: -0.02em;
+    font-weight: 700;
+    color: #222222;
+}
+
+h1 a {
+    color: #222222;
+    text-decoration: none;
+}
+
+.message > :last-child {
+    margin-bottom: 0;
+}
+
+.facts {
+    border-collapse: separate;
+    border-bottom: 1px solid #e4e4e4;
+}
+
+.facts td {
+    padding: 10px 0;
+    border-top: 1px solid #e4e4e4;
+    font-size: 15px;
+    line-height: 22px;
+}
+
+.facts td.fact-label {
+    width: 34%;
+    padding-{{ end }}: 12px;
+    color: #666666;
+    overflow-wrap: normal;
+    word-break: normal;
+}
+
+.facts td.short {
+    white-space: nowrap;
+}
+
+{% comment %}
+An empty element of this class adds space below a table. A margin on the table
+wouldn't work, because Outlook on Windows ignores it.
+{% endcomment %}
+.gap {
+    font-size: 16px;
+    line-height: 16px;
+}
+
+.code-space {
+    padding: 4px 0 20px;
+}
+
+.code-panel {
+    border-collapse: separate;
+    border-radius: 6px;
+    background-color: #f7f7f7;
+}
+
+.code {
+    {% comment %}
+    "letter-spacing" below also adds 8px after the last character. The padding on the
+    left is 8px wider to match, so that the code is in the middle.
+    {% endcomment %}
+    padding: 20px 16px 20px 24px;
+    font-family: Menlo, Consolas, "Courier New", monospace;
+    font-size: 30px;
+    line-height: 36px;
+    font-weight: 700;
+    {% comment %}
+    This spreads the characters out without spaces, which would be copied with the code.
+    {% endcomment %}
+    letter-spacing: 8px;
+    text-align: center;
+    white-space: nowrap;
+    -webkit-user-select: all;
+    user-select: all;
+}
+
+.button-space {
+    padding-top: 24px;
+}
+
+.message .button-space {
+    padding: 8px 0 24px;
+}
+
+.button-space.secondary {
+    padding-top: 12px;
+}
+
+.button {
+    width: 100%;
+    border-collapse: separate;
+}
+
+.button-cell {
+    border: 1px solid {{ color }};
+    border-radius: 6px;
+    background-color: {{ color }};
+    text-align: center;
+}
+
+.button-cell a {
+    display: block;
+    padding: 11px 16px;
+    color: #ffffff;
+    font-size: 16px;
+    line-height: 22px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.secondary .button-cell {
+    background-color: #ffffff;
+}
+
+.secondary .button-cell a {
+    color: {{ color }};
+}
+
+.footer {
+    padding: 24px 24px 0;
+    text-align: center;
+    color: #666666;
+}
+
+.footer p {
+    margin: 0 0 12px;
+    font-size: 13px;
+    line-height: 20px;
+}
+
+.footer a {
+    color: #666666;
+}
+
+.footer .link {
+    margin: 24px 0 0;
+    font-size: 11px;
+    line-height: 16px;
+}
+
+.footer .link, .footer .link a {
+    color: #707070;
+}
+
+.footer .link a {
+    text-decoration: none;
+    word-break: break-all;
+}

@@ -1,0 +1,21 @@
+{% extends "pretixbase/email/staff/layout.html" %}
+{% load i18n %}
+{% block message %}
+    <p>{% trans "Hello," %}</p>
+    <p>
+        {% blocktrans trimmed with address=context.address instance=site %}
+            Someone requested to use {{ address }} as a sender address on {{ instance }}. Once verified, emails
+            sent from {{ instance }} can show this address as the sender.
+        {% endblocktrans %}
+    </p>
+    <p>{% trans "If this was you, enter the following code in the setup form:" %}</p>
+    {% include "pretixbase/email/staff/code.html" with code=context.code %}
+    <p>
+        {% blocktrans trimmed with instance=site %}
+            Don't share this code with anyone unless you want to authorize them to use this address for this
+            purpose. The {{ instance }} team will never ask you for it.
+        {% endblocktrans %}
+    </p>
+    <p>{% trans "If you didn't request this, you can safely ignore this email." %}</p>
+    {% include "pretixbase/email/staff/thanks.html" %}
+{% endblock %}

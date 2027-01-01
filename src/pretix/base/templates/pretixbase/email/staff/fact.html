@@ -1,0 +1,5 @@
+{# A short label stays on one line. A longer one can wrap, to leave room for the value. #}
+<tr>
+    <td class="fact-label{% if label|length <= 20 %} short{% endif %}">{{ label }}</td>
+    <td class="fact-value">{{ value|linebreaksbr }}</td>
+</tr>
