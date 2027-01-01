@@ -21,7 +21,7 @@
 #
 import json
 import zoneinfo
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
@@ -515,6 +515,29 @@ def test_expiring_auto_delayed_weekdays(event):
         sales_channel=event.organizer.sales_channels.get(identifier="web"),
     )
     assert o1.payment_term_expire_date == o1.expires + timedelta(days=3)
+
+
+SYNC_DATE = datetime(2027, 1, 11, 10, 0, 0, tzinfo=timezone.utc)
+
+
+@pytest.mark.django_db
+@freeze_time("2027-01-11T12:00:00+00:00")
+@pytest.mark.parametrize("synced_up_to,is_synced", [
+    (SYNC_DATE, True),
+    (SYNC_DATE - timedelta(seconds=1), False),
+    (None, False),
+])
+def test_payments_are_synced_up_to(event, monkeypatch, synced_up_to, is_synced):
+    monkeypatch.setattr(BankTransfer, "payments_synced_up_to", synced_up_to)
+    o = Order.objects.create(
+        code='FOO', event=event, email='dummy@dummy.test',
+        status=Order.STATUS_PENDING,
+        datetime=now(), expires=now(),
+        total=10,
+        sales_channel=event.organizer.sales_channels.get(identifier="web"),
+    )
+    o.payments.create(provider='banktransfer', amount=10)
+    assert o.payments_are_synced_up_to(SYNC_DATE) is is_synced
 
 
 @pytest.mark.django_db

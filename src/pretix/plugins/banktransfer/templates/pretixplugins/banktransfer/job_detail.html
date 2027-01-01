@@ -24,6 +24,8 @@
             </div>
         {% endif %}
 
+        {% include "pretixplugins/banktransfer/unmatched_payments.html" %}
+
         <table class="table table-condensed">
             <tr class="success">
                 <td>{{ transactions_valid }}</td>

@@ -1454,7 +1454,7 @@ def expire_orders(sender, **kwargs):
         if o.event_id != event_id:
             expire = o.event.settings.get('payment_term_expire_automatically', as_type=bool)
             event_id = o.event_id
-        if expire and now() >= o.payment_term_expire_date:
+        if expire and o.payments_are_synced_up_to(o.payment_term_expire_date):
             mark_order_expired(o)
 
 
@@ -1488,7 +1488,7 @@ def send_expiry_warnings(sender, **kwargs):
                                      timeout=3600)
             event_id = o.event_id
 
-        if hours and ((o.expires - today).total_seconds() / 3600) <= hours:
+        if hours and o.payments_are_synced_up_to(o.expires - timedelta(hours=hours)):
             with transaction.atomic():
                 o = Order.objects.select_related('event').select_for_update(of=OF_SELF).get(pk=o.pk)
                 if o.status != Order.STATUS_PENDING or o.expiry_reminder_sent:

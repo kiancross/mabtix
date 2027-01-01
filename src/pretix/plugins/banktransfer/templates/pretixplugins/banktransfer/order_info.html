@@ -1,0 +1,9 @@
+{% load html_time %}
+{% load i18n %}
+<div class="alert alert-info">
+    {% html_time last_import.created "SHORT_DATETIME_FORMAT" as date %}
+    {% blocktrans trimmed with date=date %}
+        We last checked for payments on {{ date }}. If you've paid recently, don't worry: your payment may take a
+        few days to show here.
+    {% endblocktrans %}
+</div>

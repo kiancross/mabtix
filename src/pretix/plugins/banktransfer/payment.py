@@ -34,12 +34,16 @@
 
 import json
 from collections import OrderedDict
+from datetime import datetime, time, timedelta
 from decimal import Decimal
 
 from django import forms
 from django.core.exceptions import ValidationError
+from django.db.models import Max, Q
 from django.http import HttpRequest
 from django.template.loader import get_template
+from django.utils.functional import cached_property
+from django.utils.timezone import make_aware, now
 from django.utils.translation import gettext, gettext_lazy as _
 from i18nfield.fields import I18nFormField, I18nTextarea
 from i18nfield.forms import I18nTextInput
@@ -54,11 +58,15 @@ from pretix.base.templatetags.money import money_filter
 from pretix.base.templatetags.rich_text import markdown_email_escape
 from pretix.helpers.payment import generate_payment_qr_codes
 from pretix.plugins.banktransfer.forms import AccountNumberField, SortCodeField
+from pretix.plugins.banktransfer.models import BankImportJob, BankTransaction
 from pretix.plugins.banktransfer.templatetags.ibanformat import ibanformat
 from pretix.plugins.banktransfer.templatetags.sortcodeformat import (
     sortcodeformat,
 )
 from pretix.presale.views.cart import cart_session
+
+# Staff have this long to match payments and correct mistakes before an import's payments count as synced.
+IMPORT_REVIEW_PERIOD = timedelta(hours=2)
 
 
 class BankTransfer(BasePaymentProvider):
@@ -248,6 +256,14 @@ class BankTransfer(BasePaymentProvider):
                 }},
                 required=False,
             )),
+            ('wait_for_import', forms.BooleanField(
+                label=_('Delay payment reminders and order expiry until bank statements are imported'),
+                help_text=_('This prevents reminder emails and order expiry for customers who have paid, but whose '
+                            'payment has not yet been imported. The order page will also show customers when you last '
+                            'checked for payments. If you do not import bank statements regularly, reminders will not '
+                            'be sent and orders will not expire.'),
+                required=False,
+            )),
             ('refund_iban_blocklist', forms.CharField(
                 label=_('IBAN blocklist for refunds'),
                 required=False,
@@ -273,6 +289,40 @@ class BankTransfer(BasePaymentProvider):
     @property
     def requires_invoice_immediately(self):
         return self.settings.get('invoice_immediately', False, as_type=bool)
+
+    @property
+    def waits_for_import(self):
+        return self.settings.get('wait_for_import', False, as_type=bool)
+
+    @property
+    def completed_imports(self):
+        return BankImportJob.objects.filter(
+            Q(event=self.event)
+            | Q(event__isnull=True, organizer=self.event.organizer, currency=self.event.currency),
+            state=BankImportJob.STATE_COMPLETED,
+        )
+
+    @cached_property
+    def payments_synced_up_to(self):
+        if not self.waits_for_import:
+            return super().payments_synced_up_to
+
+        today = now().astimezone(self.event.timezone).date()
+        latest_transaction_date = BankTransaction.objects.filter(
+            import_job__in=self.completed_imports.filter(created__lte=now() - IMPORT_REVIEW_PERIOD),
+            # Ignore dates in the future, which must have been parsed incorrectly, for example with the day and month
+            # swapped.
+            date_parsed__lte=today,
+        ).aggregate(date=Max('date_parsed'))['date']
+
+        if latest_transaction_date is None:
+            return None
+
+        # The day of the latest transaction may not be over yet, so only count the days before it.
+        last_complete_day = latest_transaction_date - timedelta(days=1)
+        return make_aware(
+            datetime.combine(last_complete_day, time(hour=23, minute=59, second=59)), self.event.timezone
+        )
 
     @property
     def settings_form_fields(self):
