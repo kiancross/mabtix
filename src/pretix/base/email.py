@@ -236,10 +236,6 @@ class UnembellishedMailRenderer(TemplateBasedMailRenderer):
 
 
 class StaffMailRenderer(TemplateBasedMailRenderer):
-    """
-    Renders emails to staff, such as a password reset. An event can't choose this renderer,
-    because it isn't in ``base_renderers``.
-    """
     template_name = 'pretixbase/email/staff/layout.html'
 
     def __init__(self, template_name=None):
