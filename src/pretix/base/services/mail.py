@@ -270,7 +270,7 @@ def mail(email: Union[str, Sequence[str]], subject: Union[str, FormattedString],
             content_html = StaffMailRenderer(template).render(
                 plain_body='', plain_signature='', subject=subject, order=None, position=None, context=context
             )
-            # The values are already in the text, so a "{" in the text doesn't start a placeholder.
+            # The template has already replaced the placeholders.
             content_plain = FormattedString(read_plain_text_from_html(content_html))
         else:
             content_plain = render_mail(template, context, placeholder_mode=None)
