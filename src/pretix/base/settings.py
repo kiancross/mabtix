@@ -2711,11 +2711,28 @@ Your {event} team"""))  # noqa: W291
         'form_kwargs': dict(
             label=_("Number of hours"),
             min_value=0,
-            help_text=_("This email will be sent out this many hours before the order expires. If the "
-                        "value is 0, the mail will never be sent.")
+            help_text=_("Customers who have not paid this many hours before the payment deadline will be sent "
+                        "this email. If reminders wait for payments to be imported, for example from bank "
+                        "statements, it will be sent once you have imported all payments made up to that time, so "
+                        "allow for the longest time between your imports. If the value is 0, the email will never "
+                        "be sent.")
         ),
         'type': int,
         'default': '72'
+    },
+    'mail_expire_warning_min_hours_after_order': {
+        'form_class': forms.IntegerField,
+        'serializer_class': serializers.IntegerField,
+        'serializer_kwargs': dict(
+            min_value=0,
+        ),
+        'form_kwargs': dict(
+            label=_("Minimum number of hours after ordering"),
+            min_value=0,
+            help_text=_("Customers will have at least this long to pay before they are sent this email."),
+        ),
+        'type': int,
+        'default': '2'
     },
     'mail_subject_order_expire_warning': {
         'type': LazyI18nString,

@@ -34,16 +34,16 @@
 
 import json
 from collections import OrderedDict
-from datetime import datetime, time, timedelta
+from datetime import timedelta
 from decimal import Decimal
 
 from django import forms
 from django.core.exceptions import ValidationError
-from django.db.models import Max, Q
+from django.db.models import Q
 from django.http import HttpRequest
 from django.template.loader import get_template
 from django.utils.functional import cached_property
-from django.utils.timezone import make_aware, now
+from django.utils.timezone import now
 from django.utils.translation import gettext, gettext_lazy as _
 from i18nfield.fields import I18nFormField, I18nTextarea
 from i18nfield.forms import I18nTextInput
@@ -58,15 +58,21 @@ from pretix.base.templatetags.money import money_filter
 from pretix.base.templatetags.rich_text import markdown_email_escape
 from pretix.helpers.payment import generate_payment_qr_codes
 from pretix.plugins.banktransfer.forms import AccountNumberField, SortCodeField
-from pretix.plugins.banktransfer.models import BankImportJob, BankTransaction
+from pretix.plugins.banktransfer.models import BankImportJob
 from pretix.plugins.banktransfer.templatetags.ibanformat import ibanformat
 from pretix.plugins.banktransfer.templatetags.sortcodeformat import (
     sortcodeformat,
 )
 from pretix.presale.views.cart import cart_session
 
+# An import only syncs payments up to this long before it, in case staff downloaded the statement some time earlier.
+MAX_STATEMENT_AGE = timedelta(hours=1)
+
+# Staff are asked to import statements sooner than that, so that a short delay does no harm.
+RECOMMENDED_MAX_STATEMENT_AGE = MAX_STATEMENT_AGE / 2
+
 # Staff have this long to match payments and correct mistakes before an import's payments count as synced.
-IMPORT_REVIEW_PERIOD = timedelta(hours=2)
+IMPORT_REVIEW_PERIOD = timedelta(hours=1)
 
 
 class BankTransfer(BasePaymentProvider):
@@ -307,22 +313,13 @@ class BankTransfer(BasePaymentProvider):
         if not self.waits_for_import:
             return super().payments_synced_up_to
 
-        today = now().astimezone(self.event.timezone).date()
-        latest_transaction_date = BankTransaction.objects.filter(
-            import_job__in=self.completed_imports.filter(created__lte=now() - IMPORT_REVIEW_PERIOD),
-            # Ignore dates in the future, which must have been parsed incorrectly, for example with the day and month
-            # swapped.
-            date_parsed__lte=today,
-        ).aggregate(date=Max('date_parsed'))['date']
+        reviewed_imports = self.completed_imports.filter(created__lte=now() - IMPORT_REVIEW_PERIOD)
+        latest_import = reviewed_imports.order_by('created').last()
 
-        if latest_transaction_date is None:
+        if latest_import is None:
             return None
 
-        # The day of the latest transaction may not be over yet, so only count the days before it.
-        last_complete_day = latest_transaction_date - timedelta(days=1)
-        return make_aware(
-            datetime.combine(last_complete_day, time(hour=23, minute=59, second=59)), self.event.timezone
-        )
+        return latest_import.created - MAX_STATEMENT_AGE
 
     @property
     def settings_form_fields(self):

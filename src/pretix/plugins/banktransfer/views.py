@@ -70,7 +70,7 @@ from pretix.plugins.banktransfer.models import (
     BankImportJob, BankTransaction, RefundExport,
 )
 from pretix.plugins.banktransfer.payment import (
-    IMPORT_REVIEW_PERIOD, BankTransfer,
+    IMPORT_REVIEW_PERIOD, RECOMMENDED_MAX_STATEMENT_AGE, BankTransfer,
 )
 from pretix.plugins.banktransfer.refund_export import (
     build_sepa_xml, get_refund_export_csv,
@@ -618,15 +618,15 @@ class ImportView(UnmatchedPaymentsMixin, ListView):
         ctx['job_running'] = self.job_running
         ctx['no_more_payments'] = False
         ctx['filter_form'] = BankTransactionFilterForm(self.request.GET or None)
+        ctx['waits_for_import'] = self.waits_for_import
+        ctx['recommended_max_statement_age_minutes'] = RECOMMENDED_MAX_STATEMENT_AGE // timedelta(minutes=1)
 
         if not hasattr(self.request, 'event'):
             ctx['currencies'] = self.currencies
 
         if 'event' in self.kwargs:
             ctx['basetpl'] = 'pretixplugins/banktransfer/import_base.html'
-            provider = BankTransfer(self.request.event)
-            ctx['waits_for_import'] = provider.waits_for_import
-            ctx['payments_synced_up_to'] = provider.payments_synced_up_to
+            ctx['payments_synced_up_to'] = BankTransfer(self.request.event).payments_synced_up_to
             ctx.update(self.get_unmatched_payments_context(event=self.request.event))
             if not self.request.event.has_subevents and self.request.event.settings.get('payment_term_last'):
                 if now() > self.request.event.payment_term_last:

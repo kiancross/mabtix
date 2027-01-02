@@ -20,6 +20,7 @@
 # <https://www.gnu.org/licenses/>.
 #
 from datetime import date, datetime, timedelta
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -38,10 +39,11 @@ from pretix.plugins.banktransfer.tasks import process_banktransfers
 LONDON_TIMEZONE = ZoneInfo('Europe/London')
 
 SUNDAY = date(2027, 1, 10)
-END_OF_SUNDAY = datetime(2027, 1, 10, 23, 59, 59, tzinfo=LONDON_TIMEZONE)
 
 MONDAY = date(2027, 1, 11)
 MONDAY_EVENING = datetime(2027, 1, 11, 20, 0, tzinfo=LONDON_TIMEZONE)
+
+WEEKDAYS = 'Mon Tue Wed Thu Fri'
 
 EVENT_IMPORT_PAGE = '/control/event/dummy/dummy/banktransfer/import/'
 ORGANIZER_IMPORT_PAGE = '/control/organizer/dummy/banktransfer/import/'
@@ -58,7 +60,8 @@ def event():
         organizer.settings.region = 'GB'
         event.settings.timezone = 'Europe/London'
         event.settings.payment_banktransfer_wait_for_import = True
-        event.settings.mail_hours_order_expire_warning = 24
+        event.settings.mail_hours_order_expire_warning = 4 * 24
+        event.settings.mail_expire_warning_min_hours_after_order = 12
         yield event
 
 
@@ -115,11 +118,11 @@ def test_payments_are_synced_after_review_period(event, for_organizer):
     with freeze_time(MONDAY_EVENING) as clock:
         import_statement(event, MONDAY, for_organizer=for_organizer)
 
-        clock.move_to(MONDAY_EVENING + timedelta(minutes=119))
+        clock.move_to(MONDAY_EVENING + timedelta(minutes=59))
         assert payments_synced_up_to(event) is None
 
-        clock.move_to(MONDAY_EVENING + timedelta(minutes=120))
-        assert payments_synced_up_to(event) == END_OF_SUNDAY
+        clock.move_to(MONDAY_EVENING + timedelta(minutes=60))
+        assert payments_synced_up_to(event) == MONDAY_EVENING - timedelta(hours=1)
 
 
 @pytest.mark.django_db
@@ -127,31 +130,23 @@ def test_repeated_import_does_not_restart_review_period(event):
     with freeze_time(MONDAY_EVENING) as clock:
         import_statement(event, MONDAY)
 
-        clock.move_to(MONDAY_EVENING + timedelta(hours=1))
+        clock.move_to(MONDAY_EVENING + timedelta(minutes=30))
         import_statement(event, MONDAY)
 
-        clock.move_to(MONDAY_EVENING + timedelta(hours=2))
-        assert payments_synced_up_to(event) == END_OF_SUNDAY
+        clock.move_to(MONDAY_EVENING + timedelta(minutes=60))
+        assert payments_synced_up_to(event) == MONDAY_EVENING - timedelta(hours=1)
 
 
 @pytest.mark.django_db
-def test_older_import_does_not_replace_newer_one(event):
+def test_import_without_new_transactions_syncs_payments(event):
     with freeze_time(MONDAY_EVENING) as clock:
         import_statement(event, MONDAY)
-        import_statement(event, MONDAY - timedelta(days=3))
 
-        clock.move_to(MONDAY_EVENING + timedelta(hours=2))
-        assert payments_synced_up_to(event) == END_OF_SUNDAY
-
-
-@pytest.mark.django_db
-def test_future_dates_are_ignored(event):
-    with freeze_time(MONDAY_EVENING) as clock:
+        clock.move_to(MONDAY_EVENING + timedelta(hours=3))
         import_statement(event, MONDAY)
-        import_statement(event, MONDAY + timedelta(weeks=4))
 
-        clock.move_to(MONDAY_EVENING + timedelta(hours=2))
-        assert payments_synced_up_to(event) == END_OF_SUNDAY
+        clock.move_to(MONDAY_EVENING + timedelta(hours=4))
+        assert payments_synced_up_to(event) == MONDAY_EVENING + timedelta(hours=2)
 
 
 @pytest.mark.django_db
@@ -159,7 +154,7 @@ def test_organizer_import_in_another_currency_is_ignored(event):
     with freeze_time(MONDAY_EVENING) as clock:
         import_statement(event, MONDAY, for_organizer=True, currency='EUR')
 
-        clock.move_to(MONDAY_EVENING + timedelta(hours=2))
+        clock.move_to(MONDAY_EVENING + timedelta(hours=1))
         assert payments_synced_up_to(event) is None
 
 
@@ -169,7 +164,7 @@ def test_failed_import_is_ignored(event):
         import_statement(event, MONDAY)
         BankImportJob.objects.update(state=BankImportJob.STATE_ERROR)
 
-        clock.move_to(MONDAY_EVENING + timedelta(hours=2))
+        clock.move_to(MONDAY_EVENING + timedelta(hours=1))
         assert payments_synced_up_to(event) is None
 
 
@@ -180,26 +175,26 @@ def test_payments_are_synced_up_to_now_if_not_waiting_for_import(event):
     assert payments_synced_up_to(event) == now()
 
 
-def set_payment_terms(event, minutes_to_pay=0, days_to_pay=0, expiry_delay_days=0, only_weekdays=True):
-    event.settings.payment_term_mode = 'minutes' if minutes_to_pay else 'days'
-    event.settings.payment_term_minutes = minutes_to_pay
-    event.settings.payment_term_days = days_to_pay
+def set_payment_terms(event, time_to_pay, expiry_delay_days=0, only_weekdays=True):
+    amount, unit = time_to_pay.split()
+    event.settings.payment_term_mode = unit
+    event.settings.set(f'payment_term_{unit}', amount)
     event.settings.payment_term_expire_delay_days = expiry_delay_days
     event.settings.payment_term_weekdays = only_weekdays
 
 
-def simulate_two_weeks_after(order, order_paid_at=None):
+def simulate_two_weeks_after(order, import_days=WEEKDAYS, order_paid_at=None):
     """
-    Staff import a statement at noon on weekdays, and the periodic tasks run every hour. An import at noon syncs
-    payments up to the end of the day before, once its review period ends at 14:00.
+    Staff import a statement at noon on each import day, and the periodic tasks run every hour. An import at noon syncs
+    payments up to 11:00, once its review period ends at 13:00.
     """
     with freeze_time(order.datetime) as clock:
         for _ in range(14 * 24):
             clock.tick(timedelta(hours=1))
             local_time = now().astimezone(LONDON_TIMEZONE)
-            is_weekday_noon = local_time.weekday() < 5 and local_time.hour == 12
+            is_noon_on_import_day = local_time.strftime('%a') in import_days and local_time.hour == 12
 
-            if is_weekday_noon:
+            if is_noon_on_import_day:
                 import_statement(order.event, local_time.date(), order_paid_at=order_paid_at)
 
             send_expiry_warnings(None)
@@ -216,7 +211,7 @@ def format_time(date):
 
 def time_of_log_entry(order, action_type):
     log_entry = order.all_logentries().filter(action_type=action_type).first()
-    return format_time(log_entry.datetime) if log_entry else None
+    return format_time(log_entry.datetime) if log_entry else 'never'
 
 
 def payment_due_at(order):
@@ -235,94 +230,55 @@ def expired_at(order):
     return time_of_log_entry(order, 'pretix.event.order.expired')
 
 
-@pytest.mark.django_db
-def test_thirty_minutes_to_pay(event):
-    set_payment_terms(event, minutes_to_pay=30)
-    order = place_order(event, parse_time('Mon 11 20:00'))
-    simulate_two_weeks_after(order)
-
-    assert payment_due_at(order) == 'Mon 11 20:30'
-    assert reminder_sent_at(order) is None
-
-    assert expiry_due_at(order) == 'Mon 11 20:30'
-    assert expired_at(order) == 'Tue 12 14:00'
+def read_examples():
+    lines = Path(__file__).with_name('reminder_and_expiry_examples.md').read_text().splitlines()
+    table = [line.strip('|').split('|') for line in lines if line.startswith('|')]
+    headings, _, *rows = [[cell.strip() for cell in row] for row in table]
+    return [dict(zip(headings, row)) for row in rows]
 
 
 @pytest.mark.django_db
-def test_thirty_minutes_to_pay_with_expiry_delay(event):
-    set_payment_terms(event, minutes_to_pay=30, expiry_delay_days=2)
-    order = place_order(event, parse_time('Mon 11 20:00'))
-    simulate_two_weeks_after(order)
+@pytest.mark.parametrize('example', read_examples(), ids=lambda example: ', '.join(example.values()))
+def test_reminders_and_expiry(event, example):
+    expiry_delay_days = int(example['Expiry delay'].removesuffix(' days'))
+    import_days = example['Import days'].replace('weekdays', WEEKDAYS)
 
-    assert payment_due_at(order) == 'Mon 11 20:30'
-    assert reminder_sent_at(order) is None
+    set_payment_terms(event, example['Time to pay'], expiry_delay_days)
+    order = place_order(event, parse_time(example['Ordered']))
+    simulate_two_weeks_after(order, import_days)
 
-    assert expiry_due_at(order) == 'Wed 13 23:59'
-    assert expired_at(order) == 'Thu 14 14:00'
-
-
-@pytest.mark.django_db
-def test_two_days_to_pay(event):
-    set_payment_terms(event, days_to_pay=2)
-    order = place_order(event, parse_time('Mon 11 20:00'))
-    simulate_two_weeks_after(order)
-
-    assert payment_due_at(order) == 'Wed 13 23:59'
-    assert reminder_sent_at(order) == 'Wed 13 14:00'
-
-    assert expiry_due_at(order) == 'Wed 13 23:59'
-    assert expired_at(order) == 'Thu 14 14:00'
+    assert reminder_sent_at(order) == example['Reminder sent']
+    assert payment_due_at(order) == example['Payment due']
+    assert expiry_due_at(order) == example['Expiry due']
+    assert expired_at(order) == example['Expired']
 
 
 @pytest.mark.django_db
-def test_two_days_to_pay_with_expiry_delay(event):
-    set_payment_terms(event, days_to_pay=2, expiry_delay_days=5)
-    order = place_order(event, parse_time('Mon 11 20:00'))
-    simulate_two_weeks_after(order)
-
-    assert payment_due_at(order) == 'Wed 13 23:59'
-    assert reminder_sent_at(order) == 'Wed 13 14:00'
-
-    assert expiry_due_at(order) == 'Mon 18 23:59'
-    assert expired_at(order) == 'Tue 19 14:00'
-
-
-@pytest.mark.django_db
-def test_order_due_to_expire_at_weekend(event):
-    set_payment_terms(event, minutes_to_pay=30, expiry_delay_days=2, only_weekdays=False)
+def test_order_can_be_due_to_expire_at_weekend(event):
+    set_payment_terms(event, '30 minutes', expiry_delay_days=2, only_weekdays=False)
     order = place_order(event, parse_time('Fri 15 20:00'))
     simulate_two_weeks_after(order)
 
     assert expiry_due_at(order) == 'Sun 17 23:59'
-    assert expired_at(order) == 'Mon 18 14:00'
-
-
-@pytest.mark.django_db
-def test_order_only_due_to_expire_on_weekdays(event):
-    set_payment_terms(event, minutes_to_pay=30, expiry_delay_days=2, only_weekdays=True)
-    order = place_order(event, parse_time('Fri 15 20:00'))
-    simulate_two_weeks_after(order)
-
-    assert expiry_due_at(order) == 'Mon 18 23:59'
-    assert expired_at(order) == 'Tue 19 14:00'
+    assert expired_at(order) == 'Mon 18 13:00'
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize('ordered_at', ['Mon 11 20:00', 'Fri 15 20:00'])
-@pytest.mark.parametrize('minutes_to_pay, days_to_pay', [(30, 0), (0, 2)])
+@pytest.mark.parametrize('time_to_pay', ['30 minutes', '2 days'])
 @pytest.mark.parametrize('expiry_delay_days', [0, 2, 5])
 @pytest.mark.parametrize('only_weekdays', [True, False])
 def test_order_never_expires_if_customer_pays_in_time(
-    event, ordered_at, minutes_to_pay, days_to_pay, expiry_delay_days, only_weekdays
+    event, ordered_at, time_to_pay, expiry_delay_days, only_weekdays
 ):
-    set_payment_terms(event, minutes_to_pay, days_to_pay, expiry_delay_days, only_weekdays)
+    set_payment_terms(event, time_to_pay, expiry_delay_days, only_weekdays)
     order = place_order(event, parse_time(ordered_at))
 
     # The customer pays at the last moment before the order is due to expire.
     simulate_two_weeks_after(order, order_paid_at=order.payment_term_expire_date)
 
     order.refresh_from_db()
-    assert expired_at(order) is None
+    assert expired_at(order) == 'never'
     assert order.status == Order.STATUS_PAID
 
 
@@ -391,15 +347,23 @@ def test_import_page_shows_the_date_payments_are_synced_up_to(event, staff_clien
         assert 'Payments are synced up to' not in open_page(staff_client, EVENT_IMPORT_PAGE)
 
         import_statement(event, MONDAY)
-        clock.tick(timedelta(hours=2))
-        assert 'Payments are synced up to 2027-01-10' in open_page(staff_client, EVENT_IMPORT_PAGE)
+        clock.tick(timedelta(hours=1))
+        assert 'Payments are synced up to 2027-01-11 19:00' in open_page(staff_client, EVENT_IMPORT_PAGE)
 
 
 @pytest.mark.django_db
 @freeze_time(MONDAY_EVENING)
-def test_import_page_hides_the_date_if_not_waiting_for_import(event, staff_client):
+def test_import_page_gives_no_advice_or_date_if_not_waiting_for_import(event, staff_client):
     event.settings.payment_banktransfer_wait_for_import = False
-    assert 'Payments are synced up to' not in open_page(staff_client, EVENT_IMPORT_PAGE)
+    page = open_page(staff_client, EVENT_IMPORT_PAGE)
+    assert 'of downloading it' not in page
+    assert 'Payments are synced up to' not in page
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('import_page', [EVENT_IMPORT_PAGE, ORGANIZER_IMPORT_PAGE])
+def test_import_page_asks_staff_to_upload_statements_soon_after_downloading(event, staff_client, import_page):
+    assert 'within 30 minutes of downloading it' in open_page(staff_client, import_page)
 
 
 @pytest.mark.django_db
@@ -414,14 +378,14 @@ def test_import_page_asks_staff_to_match_recent_payments(event, staff_client, fo
         import_statement(event, MONDAY, for_organizer=for_organizer)
         page = open_page(staff_client, import_page)
         assert "2 payments from customers aren't matched" in page
-        assert '22:00; after this time' in page
+        assert '21:00; after this time' in page
 
-        clock.move_to(MONDAY_EVENING + timedelta(hours=2))
+        clock.move_to(MONDAY_EVENING + timedelta(hours=1))
         page = open_page(staff_client, import_page)
         assert "1 payment from a customer isn't matched" in page
-        assert '22:30; after this time' in page
+        assert '21:30; after this time' in page
 
-        clock.move_to(MONDAY_EVENING + timedelta(hours=2, minutes=30))
+        clock.move_to(MONDAY_EVENING + timedelta(hours=1, minutes=30))
         assert 'matched to an order' not in open_page(staff_client, import_page)
 
 

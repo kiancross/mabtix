@@ -23,9 +23,20 @@
                 <p>{% blocktrans trimmed %}
                     Currently, this feature supports <code>.csv</code> files and files in the MT940 format.
                 {% endblocktrans %}</p>
+                {% if waits_for_import %}
+                    <p>
+                        {% blocktrans trimmed count minutes=recommended_max_statement_age_minutes %}
+                            Please upload each statement within {{ minutes }} minute of downloading it, and make sure
+                            that it includes today's payments.
+                        {% plural %}
+                            Please upload each statement within {{ minutes }} minutes of downloading it, and make sure
+                            that it includes today's payments.
+                        {% endblocktrans %}
+                    </p>
+                {% endif %}
                 {% if waits_for_import and payments_synced_up_to %}
                     <p>
-                        {% blocktrans trimmed with date=payments_synced_up_to|date:"SHORT_DATE_FORMAT" %}
+                        {% blocktrans trimmed with date=payments_synced_up_to|date:"SHORT_DATETIME_FORMAT" %}
                             Payments are synced up to {{ date }}.
                         {% endblocktrans %}
                     </p>

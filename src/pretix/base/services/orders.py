@@ -1464,13 +1464,14 @@ def expire_orders(sender, **kwargs):
 def send_expiry_warnings(sender, **kwargs):
     today = now()
     hours = None
+    min_time_after_order = None
     settings = None
     event_id = None
 
     for o in Order.objects.filter(
             expires__gte=today, expiry_reminder_sent=False, status=Order.STATUS_PENDING,
-            datetime__lte=now() - timedelta(hours=2), require_approval=False
-    ).only('pk', 'event_id', 'expires').order_by('event_id'):
+            require_approval=False
+    ).only('pk', 'event_id', 'datetime', 'expires').order_by('event_id'):
 
         lp = o.payments.last()
         if (
@@ -1486,9 +1487,15 @@ def send_expiry_warnings(sender, **kwargs):
             hours = cache.get_or_set('{}:{}:setting_mail_hours_order_expire_warning'.format('event', o.event_id),
                                      default=lambda: settings.get('mail_hours_order_expire_warning', as_type=int),
                                      timeout=3600)
+            min_time_after_order = timedelta(hours=settings.get('mail_expire_warning_min_hours_after_order', as_type=int))
             event_id = o.event_id
 
-        if hours and o.payments_are_synced_up_to(o.expires - timedelta(hours=hours)):
+        if not hours:
+            continue
+
+        # Customers who have not paid by this date are sent a reminder.
+        cutoff_date = max(o.datetime + min_time_after_order, o.expires - timedelta(hours=hours))
+        if o.payments_are_synced_up_to(cutoff_date):
             with transaction.atomic():
                 o = Order.objects.select_related('event').select_for_update(of=OF_SELF).get(pk=o.pk)
                 if o.status != Order.STATUS_PENDING or o.expiry_reminder_sent:
