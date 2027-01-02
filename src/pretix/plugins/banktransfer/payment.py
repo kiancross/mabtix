@@ -34,12 +34,16 @@
 
 import json
 from collections import OrderedDict
+from datetime import timedelta
 from decimal import Decimal
 
 from django import forms
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 from django.http import HttpRequest
 from django.template.loader import get_template
+from django.utils.functional import cached_property
+from django.utils.timezone import now
 from django.utils.translation import gettext, gettext_lazy as _
 from i18nfield.fields import I18nFormField, I18nTextarea
 from i18nfield.forms import I18nTextInput
@@ -54,11 +58,21 @@ from pretix.base.templatetags.money import money_filter
 from pretix.base.templatetags.rich_text import markdown_email_escape
 from pretix.helpers.payment import generate_payment_qr_codes
 from pretix.plugins.banktransfer.forms import AccountNumberField, SortCodeField
+from pretix.plugins.banktransfer.models import BankImportJob
 from pretix.plugins.banktransfer.templatetags.ibanformat import ibanformat
 from pretix.plugins.banktransfer.templatetags.sortcodeformat import (
     sortcodeformat,
 )
 from pretix.presale.views.cart import cart_session
+
+# An import only syncs payments up to this long before it, in case staff downloaded the statement some time earlier.
+MAX_STATEMENT_AGE = timedelta(hours=1)
+
+# Staff are asked to import statements sooner than that, so that a short delay does no harm.
+RECOMMENDED_MAX_STATEMENT_AGE = MAX_STATEMENT_AGE / 2
+
+# Staff have this long to match payments and correct mistakes before an import's payments count as synced.
+IMPORT_REVIEW_PERIOD = timedelta(hours=1)
 
 
 class BankTransfer(BasePaymentProvider):
@@ -248,6 +262,14 @@ class BankTransfer(BasePaymentProvider):
                 }},
                 required=False,
             )),
+            ('wait_for_import', forms.BooleanField(
+                label=_('Delay payment reminders and order expiry until bank statements are imported'),
+                help_text=_('This prevents reminder emails and order expiry for customers who have paid, but whose '
+                            'payment has not yet been imported. The order page will also show customers when you last '
+                            'checked for payments. If you do not import bank statements regularly, reminders will not '
+                            'be sent and orders will not expire.'),
+                required=False,
+            )),
             ('refund_iban_blocklist', forms.CharField(
                 label=_('IBAN blocklist for refunds'),
                 required=False,
@@ -273,6 +295,31 @@ class BankTransfer(BasePaymentProvider):
     @property
     def requires_invoice_immediately(self):
         return self.settings.get('invoice_immediately', False, as_type=bool)
+
+    @property
+    def waits_for_import(self):
+        return self.settings.get('wait_for_import', False, as_type=bool)
+
+    @property
+    def completed_imports(self):
+        return BankImportJob.objects.filter(
+            Q(event=self.event)
+            | Q(event__isnull=True, organizer=self.event.organizer, currency=self.event.currency),
+            state=BankImportJob.STATE_COMPLETED,
+        )
+
+    @cached_property
+    def payments_synced_up_to(self):
+        if not self.waits_for_import:
+            return super().payments_synced_up_to
+
+        reviewed_imports = self.completed_imports.filter(created__lte=now() - IMPORT_REVIEW_PERIOD)
+        latest_import = reviewed_imports.order_by('created').last()
+
+        if latest_import is None:
+            return None
+
+        return latest_import.created - MAX_STATEMENT_AGE
 
     @property
     def settings_form_fields(self):

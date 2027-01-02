@@ -100,6 +100,8 @@ The provider class
 
    .. automethod:: payment_pending_render
 
+   .. autoattribute:: payments_synced_up_to
+
    .. autoattribute:: abort_pending_allowed
 
    .. automethod:: render_invoice_text

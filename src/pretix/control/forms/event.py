@@ -1369,8 +1369,17 @@ class MailSettingsForm(FormPlaceholderMixin, SettingsForm):
         label=_("Number of hours"),
         required=True,
         min_value=0,
-        help_text=_("This email will be sent out this many hours before the order expires. If the "
-                    "value is 0, the mail will never be sent.")
+        help_text=_("Customers who have not paid this many hours before the payment deadline will be sent "
+                    "this email. If reminders wait for payments to be imported, for example from bank "
+                    "statements, it will be sent once you have imported all payments made up to that time, so "
+                    "allow for the longest time between your imports. If the value is 0, the email will never "
+                    "be sent.")
+    )
+    mail_expire_warning_min_hours_after_order = forms.IntegerField(
+        label=_("Minimum number of hours after ordering"),
+        required=True,
+        min_value=0,
+        help_text=_("Customers will have at least this long to pay before they are sent this email."),
     )
     mail_text_order_expire_warning = I18nFormField(
         label=_("Text (if order will expire automatically)"),

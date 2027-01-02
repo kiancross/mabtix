@@ -46,7 +46,7 @@ from datetime import datetime, time, timedelta
 from decimal import Decimal
 from functools import reduce
 from time import sleep
-from typing import Any, Dict, Iterable, List, Union
+from typing import Any, Dict, Iterable, List, Optional, Union
 from zoneinfo import ZoneInfo
 
 import dateutil
@@ -1022,6 +1022,26 @@ class Order(LoggedModel):
             return min(expires, term_last)
         else:
             return expires
+
+    @property
+    def payments_synced_up_to(self) -> Optional[datetime]:
+        """
+        The latest time for which pretix has a complete record of payments for this order. See
+        ``BasePaymentProvider.payments_synced_up_to``.
+        """
+        latest_payment = self.payments.last()
+        if latest_payment and latest_payment.payment_provider:
+            return latest_payment.payment_provider.payments_synced_up_to
+        else:
+            return now()
+
+    def payments_are_synced_up_to(self, date: datetime) -> bool:
+        # Avoid the queries below if the date is in the future.
+        if date > now():
+            return False
+
+        synced_up_to = self.payments_synced_up_to
+        return synced_up_to is not None and synced_up_to >= date
 
     def _can_be_paid(self, count_waitinglist=True, ignore_date=False, force=False, lock=False) -> Union[bool, str]:
         error_messages = {

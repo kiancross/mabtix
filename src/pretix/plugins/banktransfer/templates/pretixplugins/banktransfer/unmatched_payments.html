@@ -1,0 +1,12 @@
+{% load i18n %}
+{% if unmatched_payment_count %}
+    <div class="alert alert-warning">
+        {% blocktrans trimmed count count=unmatched_payment_count with time=import_review_deadline|date:"TIME_FORMAT" %}
+            {{ count }} payment from a customer isn't matched to an order. If you can, please match it by {{ time }};
+            after this time, this customer may be sent a payment reminder.
+        {% plural %}
+            {{ count }} payments from customers aren't matched to an order. If you can, please match them by
+            {{ time }}; after this time, these customers may be sent payment reminders.
+        {% endblocktrans %}
+    </div>
+{% endif %}

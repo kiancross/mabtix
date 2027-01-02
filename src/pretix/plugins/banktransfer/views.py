@@ -46,7 +46,7 @@ from django import forms
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Count, Exists, OuterRef, Q, QuerySet
+from django.db.models import Count, Exists, Min, OuterRef, Q, QuerySet
 from django.http import FileResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -69,7 +69,9 @@ from pretix.plugins.banktransfer import camtimport, csvimport, mt940import
 from pretix.plugins.banktransfer.models import (
     BankImportJob, BankTransaction, RefundExport,
 )
-from pretix.plugins.banktransfer.payment import BankTransfer
+from pretix.plugins.banktransfer.payment import (
+    IMPORT_REVIEW_PERIOD, RECOMMENDED_MAX_STATEMENT_AGE, BankTransfer,
+)
 from pretix.plugins.banktransfer.refund_export import (
     build_sepa_xml, get_refund_export_csv,
 )
@@ -285,7 +287,33 @@ class ActionView(View):
         return self.request.event.orders
 
 
-class JobDetailView(DetailView):
+class UnmatchedPaymentsMixin:
+    @property
+    def waits_for_import(self):
+        if 'event' in self.kwargs:
+            return BankTransfer(self.request.event).waits_for_import
+        else:
+            return any(BankTransfer(event).waits_for_import for event in self.request.organizer.events.all())
+
+    def get_unmatched_payments_context(self, **import_filter):
+        # Only include recent imports, because reminders may already have been sent for older ones.
+        recent_imports = BankImportJob.objects.filter(
+            state=BankImportJob.STATE_COMPLETED, created__gt=now() - IMPORT_REVIEW_PERIOD, **import_filter
+        )
+        unmatched_payments = BankTransaction.objects.filter(
+            import_job__in=recent_imports, state=BankTransaction.STATE_NOMATCH, amount__gt=0
+        ).aggregate(count=Count('pk'), first_import_date=Min('import_job__created'))
+
+        if not unmatched_payments['count'] or not self.waits_for_import:
+            return {}
+
+        return {
+            'unmatched_payment_count': unmatched_payments['count'],
+            'import_review_deadline': unmatched_payments['first_import_date'] + IMPORT_REVIEW_PERIOD,
+        }
+
+
+class JobDetailView(UnmatchedPaymentsMixin, DetailView):
     template_name = 'pretixplugins/banktransfer/job_detail.html'
     permission = 'event.orders:write'
     context_objectname = 'job'
@@ -338,6 +366,7 @@ class JobDetailView(DetailView):
             BankTransaction.STATE_DUPLICATE, BankTransaction.STATE_NOMATCH
         ]).count()
         ctx['job'] = self.job
+        ctx.update(self.get_unmatched_payments_context(pk=self.job.pk))
         ctx['organizer'] = self.request.organizer
 
         if 'event' in self.kwargs:
@@ -375,7 +404,7 @@ class BankTransactionFilterForm(forms.Form):
         return qs
 
 
-class ImportView(ListView):
+class ImportView(UnmatchedPaymentsMixin, ListView):
     template_name = 'pretixplugins/banktransfer/import_form.html'
     permission = 'event.orders:write'
     context_object_name = 'transactions_unhandled'
@@ -589,12 +618,16 @@ class ImportView(ListView):
         ctx['job_running'] = self.job_running
         ctx['no_more_payments'] = False
         ctx['filter_form'] = BankTransactionFilterForm(self.request.GET or None)
+        ctx['waits_for_import'] = self.waits_for_import
+        ctx['recommended_max_statement_age_minutes'] = RECOMMENDED_MAX_STATEMENT_AGE // timedelta(minutes=1)
 
         if not hasattr(self.request, 'event'):
             ctx['currencies'] = self.currencies
 
         if 'event' in self.kwargs:
             ctx['basetpl'] = 'pretixplugins/banktransfer/import_base.html'
+            ctx['payments_synced_up_to'] = BankTransfer(self.request.event).payments_synced_up_to
+            ctx.update(self.get_unmatched_payments_context(event=self.request.event))
             if not self.request.event.has_subevents and self.request.event.settings.get('payment_term_last'):
                 if now() > self.request.event.payment_term_last:
                     ctx['no_more_payments'] = True
@@ -621,6 +654,7 @@ class ImportView(ListView):
             ).order_by('created').last()
             ctx['basetpl'] = 'pretixplugins/banktransfer/import_base_organizer.html'
             ctx['organizer'] = self.request.organizer
+            ctx.update(self.get_unmatched_payments_context(organizer=self.request.organizer, event__isnull=True))
         return ctx
 
 

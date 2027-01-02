@@ -19,13 +19,18 @@
 # You should have received a copy of the GNU Affero General Public License along with this program.  If not, see
 # <https://www.gnu.org/licenses/>.
 #
+from datetime import timedelta
+
 from django.dispatch import receiver
 from django.template.loader import get_template
 from django.urls import resolve, reverse
+from django.utils.timezone import now
 from django.utils.translation import gettext_lazy as _
 
+from pretix.base.models import Event, Order
 from pretix.base.signals import register_payment_providers
 from pretix.control.signals import html_head, nav_event, nav_organizer
+from pretix.presale.signals import order_info_top
 
 from ...base.logentrytypes import (
     ClearDataShredderMixin, OrderLogEntryType, log_entry_types,
@@ -117,6 +122,33 @@ def html_head_presale(sender, request=None, **kwargs):
         return template.render({})
     else:
         return ""
+
+
+@receiver(order_info_top, dispatch_uid="banktransfer_order_info_top")
+def order_info_last_import(sender: Event, order: Order, **kwargs):
+    provider = BankTransfer(sender)
+    if not provider.waits_for_import:
+        return ""
+
+    latest_payment = order.payments.last()
+    is_awaiting_transfer = (
+        order.status == Order.STATUS_PENDING
+        and latest_payment
+        and latest_payment.provider == provider.identifier
+    )
+
+    # Hide this from customers who have just ordered, because they probably haven't paid yet.
+    is_new_order = now() < order.datetime + timedelta(minutes=15)
+
+    if is_new_order or not is_awaiting_transfer:
+        return ""
+
+    last_import = provider.completed_imports.order_by('created').last()
+    if not last_import:
+        return ""
+
+    template = get_template('pretixplugins/banktransfer/order_info.html')
+    return template.render({'last_import': last_import})
 
 
 @log_entry_types.new()

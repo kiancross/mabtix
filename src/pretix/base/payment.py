@@ -37,9 +37,10 @@ import hashlib
 import json
 import logging
 from collections import OrderedDict
+from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 from functools import cached_property
-from typing import Any, Dict, Union
+from typing import Any, Dict, Optional, Union
 from zoneinfo import ZoneInfo
 
 from django import forms
@@ -591,6 +592,17 @@ class BasePaymentProvider:
         The default implementation returns the content of the _prevent_reminder_mail configuration variable (a boolean value).
         """
         return self.settings.get('_prevent_reminder_mail', as_type=bool, default=False)
+
+    @property
+    def payments_synced_up_to(self) -> Optional[datetime]:
+        """
+        The latest time for which pretix has a complete record of payments made with this provider. pretix uses it
+        to avoid sending reminders to customers who have already paid, or expiring their orders.
+
+        The default is the current time. If your provider learns of payments later, such as from bank statements,
+        return the time up to which its data is complete, or ``None`` if it has no data yet.
+        """
+        return now()
 
     @property
     def payment_form_fields(self) -> dict:
